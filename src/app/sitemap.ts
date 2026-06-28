@@ -4,7 +4,9 @@ import { SITE } from "@/lib/constants";
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
-  const routes = ["", "/shop", "/lookbook", "/about", "/contact", "/faq", "/wishlist", "/cart"].map(
+  // Public, indexable routes only — /cart and /wishlist are disallowed in
+  // robots.ts (session-specific, no SEO value) so they're omitted here.
+  const routes = ["", "/shop", "/lookbook", "/about", "/contact", "/faq"].map(
     (path) => ({
       url: `${SITE.url}${path}`,
       lastModified: now,

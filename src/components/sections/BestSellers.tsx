@@ -7,7 +7,7 @@ export default function BestSellers() {
   const products = getByTag("Bestseller", 4);
 
   return (
-    <Section id="bestsellers">
+    <Section id="bestsellers" className="cv-auto">
       <SectionHeader
         align="center"
         eyebrow="Loved by Thousands"

@@ -21,7 +21,7 @@ export default function LookbookTeaser() {
   const [active, setActive] = useState(LOOKS[0]);
 
   return (
-    <Section id="lookbook">
+    <Section id="lookbook" className="cv-auto">
       <SectionHeader
         eyebrow="AW Campaign"
         title="The Lookbook"

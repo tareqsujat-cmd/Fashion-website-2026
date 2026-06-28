@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 /** Asymmetric editorial category grid with hover zoom + reveal. */
 export default function Categories() {
   return (
-    <Section id="categories">
+    <Section id="categories" className="cv-auto">
       <SectionHeader
         eyebrow="Browse the House"
         title="Luxury Categories"

@@ -27,7 +27,7 @@ export default function NewsletterCTA() {
   };
 
   return (
-    <Section id="newsletter">
+    <Section id="newsletter" className="cv-auto">
       <div className="relative overflow-hidden rounded-[2.5rem] border border-gold/20 bg-gradient-to-br from-charcoal/80 to-noir px-6 py-20 text-center md:px-16">
         {/* glow */}
         <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-gold/10 blur-3xl" />

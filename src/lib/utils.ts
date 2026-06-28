@@ -25,22 +25,6 @@ export function img(seed: string | number, w = 900, h = 1200) {
   return unsplashFor(String(seed), w, h);
 }
 
-/** Clamp helper. */
-export function clamp(n: number, min: number, max: number) {
-  return Math.min(Math.max(n, min), max);
-}
-
-/** Map a value from one range to another. */
-export function mapRange(
-  n: number,
-  inMin: number,
-  inMax: number,
-  outMin: number,
-  outMax: number,
-) {
-  return ((n - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;
-}
-
 export function slugify(value: string) {
   return value
     .toLowerCase()

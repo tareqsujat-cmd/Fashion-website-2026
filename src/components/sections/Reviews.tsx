@@ -17,7 +17,7 @@ export default function Reviews() {
     setState(([i]) => [(i + d + REVIEWS.length) % REVIEWS.length, d]);
 
   return (
-    <Section id="reviews">
+    <Section id="reviews" className="cv-auto">
       <div className="relative overflow-hidden rounded-[2.5rem] border border-white/10 glass px-6 py-16 md:px-16">
         <SectionHeader
           align="center"

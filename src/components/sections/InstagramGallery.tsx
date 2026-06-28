@@ -12,7 +12,7 @@ const POSTS = Array.from({ length: 6 }, (_, i) => ({
 
 export default function InstagramGallery() {
   return (
-    <Section id="instagram">
+    <Section id="instagram" className="cv-auto">
       <SectionHeader
         align="center"
         eyebrow="@tareqandco"

@@ -24,7 +24,11 @@ interface RevealProps {
   blur?: boolean;
 }
 
-/** Scroll-into-view fade/slide (with optional blur) using viewport detection. */
+/**
+ * Scroll-into-view fade/slide using viewport detection.
+ * Animates only transform + opacity (compositor-only, GPU-cheap). Blur is
+ * opt-in because animating `filter: blur()` forces per-frame repaints.
+ */
 export default function Reveal({
   children,
   className,
@@ -33,19 +37,19 @@ export default function Reveal({
   duration = 0.8,
   once = true,
   amount = 0.25,
-  blur = true,
+  blur = false,
 }: RevealProps) {
   const variants: Variants = {
     hidden: {
       opacity: 0,
       ...offset[direction],
-      filter: blur ? "blur(10px)" : "blur(0px)",
+      ...(blur ? { filter: "blur(8px)" } : {}),
     },
     show: {
       opacity: 1,
       x: 0,
       y: 0,
-      filter: "blur(0px)",
+      ...(blur ? { filter: "blur(0px)" } : {}),
       transition: { duration, delay, ease: [0.16, 1, 0.3, 1] },
     },
   };
@@ -110,12 +114,11 @@ export function RevealItem({
     <motion.div
       className={className}
       variants={{
-        hidden: { opacity: 0, ...offset[direction], filter: "blur(8px)" },
+        hidden: { opacity: 0, ...offset[direction] },
         show: {
           opacity: 1,
           x: 0,
           y: 0,
-          filter: "blur(0px)",
           transition: { duration: 0.7, ease: [0.16, 1, 0.3, 1] },
         },
       }}

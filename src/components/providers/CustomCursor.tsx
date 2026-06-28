@@ -33,6 +33,7 @@ export default function CustomCursor() {
     let opacity = 0;
     let last = performance.now();
     let raf = 0;
+    let running = false;
 
     // Higher = snappier. Units are roughly "per second" response rates.
     const RING_SPEED = 16;
@@ -40,22 +41,6 @@ export default function CustomCursor() {
 
     // Frame-rate-independent lerp factor for a given response speed.
     const factor = (speed: number, dt: number) => 1 - Math.exp(-speed * dt);
-
-    // The dot IS the pointer: position it instantly so it stays perfectly
-    // aligned with the user's real (hidden) cursor. Only the ring trails.
-    const onMove = (e: MouseEvent) => {
-      target.x = e.clientX;
-      target.y = e.clientY;
-      if (!visible.current) {
-        // Snap the ring on first appearance to avoid a swoop from the centre.
-        ring.x = target.x;
-        ring.y = target.y;
-        visible.current = true;
-      }
-      if (dotRef.current) {
-        dotRef.current.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) translate(-50%, -50%)`;
-      }
-    };
 
     const render = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05);
@@ -78,9 +63,44 @@ export default function CustomCursor() {
         ringRef.current.style.transform = `translate3d(${ring.x}px, ${ring.y}px, 0) translate(-50%, -50%) scale(${ringScale})`;
         ringRef.current.style.opacity = `${opacity}`;
       }
+
+      // Self-halt once everything has settled — no permanent rAF tax while the
+      // pointer is idle. Any input wakes it again via wake().
+      const settled =
+        Math.abs(target.x - ring.x) < 0.1 &&
+        Math.abs(target.y - ring.y) < 0.1 &&
+        Math.abs(targetScale - ringScale) < 0.001 &&
+        Math.abs(targetOpacity - opacity) < 0.001;
+      if (settled) {
+        running = false;
+        return;
+      }
       raf = requestAnimationFrame(render);
     };
-    raf = requestAnimationFrame(render);
+
+    const wake = () => {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      raf = requestAnimationFrame(render);
+    };
+
+    // The dot IS the pointer: position it instantly so it stays perfectly
+    // aligned with the user's real (hidden) cursor. Only the ring trails.
+    const onMove = (e: MouseEvent) => {
+      target.x = e.clientX;
+      target.y = e.clientY;
+      if (!visible.current) {
+        // Snap the ring on first appearance to avoid a swoop from the centre.
+        ring.x = target.x;
+        ring.y = target.y;
+        visible.current = true;
+      }
+      if (dotRef.current) {
+        dotRef.current.style.transform = `translate3d(${target.x}px, ${target.y}px, 0) translate(-50%, -50%)`;
+      }
+      wake();
+    };
 
     const onOver = (e: MouseEvent) => {
       const el = (e.target as HTMLElement)?.closest(
@@ -94,10 +114,22 @@ export default function CustomCursor() {
         setLabel("");
       }
     };
-    const onDown = () => (down.current = true);
-    const onUp = () => (down.current = false);
-    const onLeave = () => (visible.current = false);
-    const onEnter = () => (visible.current = true);
+    const onDown = () => {
+      down.current = true;
+      wake();
+    };
+    const onUp = () => {
+      down.current = false;
+      wake();
+    };
+    const onLeave = () => {
+      visible.current = false;
+      wake();
+    };
+    const onEnter = () => {
+      visible.current = true;
+      wake();
+    };
 
     window.addEventListener("mousemove", onMove, { passive: true });
     window.addEventListener("mouseover", onOver, { passive: true });

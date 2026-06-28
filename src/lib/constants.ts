@@ -4,7 +4,9 @@ export const SITE = {
   tagline: "Quiet Luxury, Loud Presence",
   description:
     "Tareq and Co is an international luxury fashion house crafting editorial-grade outerwear, tailoring and accessories for the modern connoisseur.",
-  url: "https://tareq-and-co.example.com",
+  // Set NEXT_PUBLIC_SITE_URL in the host's env (e.g. Vercel) to your real
+  // domain so canonical URLs, OpenGraph and the sitemap use it in production.
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://tareq-and-co.example.com",
   locale: "en_US",
   email: "atelier@tareq-and-co.example.com",
   phone: "+1 (212) 555-0147",

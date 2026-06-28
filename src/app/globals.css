@@ -68,6 +68,13 @@
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-22px) rotate(2deg); }
 }
+@keyframes grain-shift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-2%, 1%); }
+  50% { transform: translate(1%, -2%); }
+  75% { transform: translate(-1%, 2%); }
+  100% { transform: translate(2%, -1%); }
+}
 
 /* ============================================================
    Base
@@ -164,9 +171,9 @@ html.lenis body {
 
 /* Glassmorphism */
 .glass {
-  background: rgba(18, 22, 30, 0.45);
-  backdrop-filter: blur(18px) saturate(140%);
-  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  background: rgba(18, 22, 30, 0.5);
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .glass-light {
@@ -195,6 +202,13 @@ html.lenis body {
 
 /* Reveal mask base (used by JS animations) */
 .will-reveal { will-change: transform, opacity; }
+
+/* Skip rendering offscreen sections (paint/layout) until they approach the
+   viewport. The intrinsic size keeps the scrollbar stable (near-zero CLS). */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
 
 /* Hide native cursor when custom cursor active (desktop) */
 @media (hover: hover) and (pointer: fine) {

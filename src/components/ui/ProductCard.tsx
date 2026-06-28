@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { memo } from "react";
 import { motion } from "motion/react";
 import { HiOutlineHeart, HiHeart } from "react-icons/hi2";
 import { FiEye, FiShoppingBag } from "react-icons/fi";
@@ -19,7 +20,7 @@ interface ProductCardProps {
   priority?: boolean;
 }
 
-export default function ProductCard({
+function ProductCard({
   product,
   index = 0,
   layout = "grid",
@@ -120,14 +121,14 @@ export default function ProductCard({
             fill
             priority={priority}
             sizes="(max-width:768px) 50vw, 25vw"
-            className="object-cover transition-all duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 group-hover:opacity-0"
+            className="object-cover transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105 group-hover:opacity-0"
           />
           <Image
             src={product.images[1] ?? product.images[0]}
             alt={`${product.name} alternate view`}
             fill
             sizes="(max-width:768px) 50vw, 25vw"
-            className="object-cover opacity-0 transition-all duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:opacity-100"
+            className="object-cover opacity-0 transition-[transform,opacity] duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-110 group-hover:opacity-100"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-noir/50 via-transparent to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
         </Link>
@@ -159,7 +160,7 @@ export default function ProductCard({
         </button>
 
         {/* Hover action bar */}
-        <div className="absolute inset-x-3 bottom-3 flex translate-y-4 gap-2 opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100">
+        <div className="absolute inset-x-3 bottom-3 flex translate-y-4 gap-2 opacity-0 transition-[transform,opacity] duration-500 group-hover:translate-y-0 group-hover:opacity-100">
           <button
             onClick={quickAdd}
             data-cursor="Add"
@@ -234,3 +235,7 @@ function PriceTag({
     </div>
   );
 }
+
+// Product data is static, so memoizing prevents needless re-renders of the
+// whole grid when a parent (shop filters, store updates) re-renders.
+export default memo(ProductCard);

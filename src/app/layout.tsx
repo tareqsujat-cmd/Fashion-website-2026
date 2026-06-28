@@ -6,8 +6,8 @@ import { SITE } from "@/lib/constants";
 import SmoothScrollProvider from "@/components/providers/SmoothScrollProvider";
 import VantaBackground from "@/components/providers/VantaBackground";
 import CustomCursor from "@/components/providers/CustomCursor";
-import LoadingScreen from "@/components/providers/LoadingScreen";
 import ScrollProgress from "@/components/providers/ScrollProgress";
+import CinematicIntro from "@/components/intro/CinematicIntro";
 
 import AnnouncementBar from "@/components/layout/AnnouncementBar";
 import Navbar from "@/components/layout/Navbar";
@@ -83,7 +83,6 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-noir text-cream">
         <VantaBackground />
-        <LoadingScreen />
         <ScrollProgress />
         <CustomCursor />
 
@@ -102,6 +101,9 @@ export default function RootLayout({
         <SearchOverlay />
         <QuickView />
         <FloatingActions />
+
+        {/* Cinematic entry — sits above everything, once per session */}
+        <CinematicIntro />
       </body>
     </html>
   );

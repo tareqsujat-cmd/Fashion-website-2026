@@ -41,7 +41,7 @@ export default function Navbar() {
         className={cn(
           "transition-all duration-500",
           scrolled || activeItem
-            ? "border-b border-white/8 bg-noir/70 backdrop-blur-xl"
+            ? "border-b border-white/8 bg-noir/80 backdrop-blur-md"
             : "bg-transparent",
         )}
       >
@@ -159,7 +159,7 @@ function MegaPanel({ item, onClose }: { item: NavItem; onClose: () => void }) {
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -12 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      className="absolute inset-x-0 top-full border-b border-white/8 bg-noir/85 backdrop-blur-2xl"
+      className="absolute inset-x-0 top-full border-b border-white/8 bg-noir/90 backdrop-blur-lg"
     >
       <div className="container-luxe grid grid-cols-2 gap-10 py-10 md:grid-cols-4">
         {item.columns?.map((col) => (

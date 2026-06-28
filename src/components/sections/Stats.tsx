@@ -12,7 +12,7 @@ const STATS = [
 /** Animated number counters — house credentials at a glance. */
 export default function Stats() {
   return (
-    <Section className="py-16">
+    <Section className="py-16 cv-auto">
       <div className="rounded-3xl border border-white/10 bg-noir/40 px-6 py-12 backdrop-blur-md">
         <RevealGroup className="grid grid-cols-2 gap-10 md:grid-cols-4" stagger={0.12}>
           {STATS.map((s) => (
