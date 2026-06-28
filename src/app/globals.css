@@ -1,26 +1,229 @@
 @import "tailwindcss";
 
+/* ============================================================
+   TAREQ AND CO — Luxury Fashion House Design System
+   Tailwind v4 CSS-first configuration
+   ============================================================ */
+
+@theme {
+  /* ---- Core palette ---- */
+  --color-noir: #060708;
+  --color-ink: #0a0c10;
+  --color-charcoal: #14171c;
+  --color-navy: #0b1220;
+  --color-navy-deep: #060b16;
+  --color-slate: #2a2f38;
+  --color-ash: #6b7280;
+  --color-mist: #9aa3af;
+  --color-fog: #c7ccd4;
+  --color-pearl: #e9e6df;
+  --color-cream: #f4f1ea;
+  --color-ivory: #faf8f3;
+
+  /* ---- Accents ---- */
+  --color-gold: #c8a96a;
+  --color-gold-soft: #d8c39a;
+  --color-gold-deep: #a98843;
+  --color-silver: #cdd2da;
+  --color-beige: #d9cdb8;
+
+  /* ---- Semantic ---- */
+  --color-background: var(--color-noir);
+  --color-foreground: var(--color-cream);
+
+  /* ---- Typography ---- */
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-sans: var(--font-dmsans), system-ui, sans-serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+
+  /* ---- Easing ---- */
+  --ease-luxe: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+
+  /* ---- Layout ---- */
+  --shadow-luxe: 0 30px 80px -20px rgba(0, 0, 0, 0.7);
+  --shadow-card: 0 24px 60px -24px rgba(0, 0, 0, 0.65);
+
+  /* ---- Animations ---- */
+  --animate-marquee: marquee 40s linear infinite;
+  --animate-marquee-reverse: marquee-reverse 40s linear infinite;
+  --animate-shimmer: shimmer 2.2s linear infinite;
+  --animate-float-slow: float-slow 9s ease-in-out infinite;
+  --animate-spin-slow: spin 18s linear infinite;
+}
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+@keyframes marquee-reverse {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes float-slow {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-22px) rotate(2deg); }
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+* {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: auto; /* Lenis controls scrolling */
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-noir);
+  color: var(--color-cream);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+  cursor: auto;
+}
+
+/* Lenis */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+/* Selection */
+::selection {
+  background: var(--color-gold);
+  color: var(--color-noir);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 9px;
+}
+::-webkit-scrollbar-track {
+  background: var(--color-noir);
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(var(--color-slate), var(--color-charcoal));
+  border-radius: 99px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-gold-deep);
+}
+
+/* ============================================================
+   Utilities
+   ============================================================ */
+@utility container-luxe {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: 1.5rem;
+  max-width: 90rem;
+  @media (min-width: 768px) {
+    padding-inline: 2.5rem;
+  }
+  @media (min-width: 1280px) {
+    padding-inline: 4rem;
+  }
+}
+
+.font-display { font-family: var(--font-display); }
+.font-sans-luxe { font-family: var(--font-sans); }
+
+.text-balance { text-wrap: balance; }
+.text-pretty { text-wrap: pretty; }
+
+/* Gold gradient text */
+.text-gold-gradient {
+  background: linear-gradient(110deg, var(--color-gold-soft), var(--color-gold), var(--color-gold-deep));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.text-cream-gradient {
+  background: linear-gradient(180deg, var(--color-ivory), var(--color-fog));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Glassmorphism */
+.glass {
+  background: rgba(18, 22, 30, 0.45);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.glass-light {
+  background: rgba(244, 241, 234, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+/* Hairline border */
+.hairline {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Skeleton shimmer */
+.skeleton {
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.04) 30%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 70%
+  );
+  background-size: 200% 100%;
+  animation: var(--animate-shimmer);
+}
+
+/* Reveal mask base (used by JS animations) */
+.will-reveal { will-change: transform, opacity; }
+
+/* Hide native cursor when custom cursor active (desktop) */
+@media (hover: hover) and (pointer: fine) {
+  .custom-cursor-active,
+  .custom-cursor-active * {
+    cursor: none !important;
+  }
+}
+
+/* Letter spacing helpers */
+.tracking-luxe { letter-spacing: 0.35em; }
+.tracking-wide-luxe { letter-spacing: 0.2em; }
+
+/* Vignette overlay used over Vanta */
+.vignette {
+  background: radial-gradient(
+    120% 100% at 50% 0%,
+    rgba(6, 7, 8, 0.35) 0%,
+    rgba(6, 7, 8, 0.7) 55%,
+    rgba(6, 7, 8, 0.92) 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }
