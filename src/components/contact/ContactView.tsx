@@ -152,6 +152,7 @@ export default function ContactView() {
 
             {sent && (
               <motion.p
+                role="status"
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="text-center text-sm text-gold"
@@ -170,7 +171,7 @@ function inputCls(hasError: boolean) {
   return cn(
     "w-full rounded-xl border bg-noir/40 px-4 py-3.5 font-body text-sm text-cream placeholder:text-ash focus:outline-none",
     hasError
-      ? "border-bordeaux focus:border-bordeaux"
+      ? "border-bordeaux-soft focus:border-bordeaux-soft"
       : "border-white/15 focus:border-gold",
   );
 }
@@ -190,7 +191,11 @@ function Field({
         {label}
       </span>
       {children}
-      {error && <span className="text-[11px] text-bordeaux">{error}</span>}
+      {error && (
+        <span role="alert" className="text-[11px] text-bordeaux-soft">
+          {error}
+        </span>
+      )}
     </label>
   );
 }

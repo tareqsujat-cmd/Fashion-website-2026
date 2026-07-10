@@ -187,7 +187,7 @@ export default function CartDrawer() {
 
             {/* Footer */}
             {mounted && lines.length > 0 && (
-              <div className="border-t border-white/8 px-6 py-5">
+              <div className="border-t border-white/8 px-6 py-5 pb-safe">
                 <div className="mb-4 flex items-center justify-between">
                   <span className="font-sans-luxe text-xs uppercase tracking-wide-luxe text-mist">
                     Subtotal

@@ -4,6 +4,7 @@ import FeaturedCollection from "@/components/sections/FeaturedCollection";
 import ProductRail from "@/components/sections/ProductRail";
 import Categories from "@/components/sections/Categories";
 import EditorialBanner from "@/components/sections/EditorialBanner";
+import BrandStory from "@/components/sections/BrandStory";
 import LookbookTeaser from "@/components/sections/LookbookTeaser";
 import BestSellers from "@/components/sections/BestSellers";
 import Stats from "@/components/sections/Stats";
@@ -11,6 +12,7 @@ import Reviews from "@/components/sections/Reviews";
 import InstagramGallery from "@/components/sections/InstagramGallery";
 import NewsletterCTA from "@/components/sections/NewsletterCTA";
 import RecentlyViewed from "@/components/sections/RecentlyViewed";
+import LiquidCouture from "@/components/backgrounds/LiquidCouture";
 import { getByTag } from "@/lib/products";
 
 export default function Home() {
@@ -19,6 +21,9 @@ export default function Home() {
 
   return (
     <>
+      {/* Homepage-only signature background — original liquid-glass WebGL field
+          (covers the global CSS backdrop here). */}
+      <LiquidCouture />
       <Hero />
       <Brands />
       <FeaturedCollection />
@@ -40,6 +45,7 @@ export default function Home() {
         cta={{ label: "Shop trending", href: "/shop?tag=Trending" }}
       />
       <EditorialBanner />
+      <BrandStory />
       <BestSellers />
       <LookbookTeaser />
       <Stats />

@@ -36,7 +36,7 @@ export default function IntroLoader({ progress }: { progress: number }) {
             />
           </div>
           <span className="font-sans-luxe text-[10px] uppercase tracking-[0.4em] text-white/50">
-            Loading the film
+            Loading
           </span>
         </div>
       </motion.div>

@@ -9,6 +9,12 @@ import { img } from "@/lib/utils";
 import { SITE } from "@/lib/constants";
 import { useHasFinePointer } from "@/hooks/useMediaQuery";
 
+/**
+ * Homepage hero — designed to read as an editorial composition floating within
+ * the Vanta cloud atmosphere. The clouds remain visible around and behind the
+ * content; a soft radial scrim keeps the headline legible where the clouds are
+ * bright, and the CTA/stats sit in a lightly-suspended glass panel.
+ */
 export default function Hero() {
   const ref = useRef<HTMLElement>(null);
   const fine = useHasFinePointer();
@@ -38,6 +44,7 @@ export default function Hero() {
   // Pre-computed parallax offsets (hooks must run unconditionally, in order).
   const imgX = useTransform(sx, (v) => v * -20);
   const imgY = useTransform(sy, (v) => v * -20);
+  const copyX = useTransform(sx, (v) => v * 10);
   const card1X = useTransform(sx, (v) => v * 40);
   const card1Y = useTransform(sy, (v) => v * 35);
   const card2X = useTransform(sx, (v) => v * -45);
@@ -51,9 +58,24 @@ export default function Hero() {
       onMouseMove={onMouse}
       className="relative flex min-h-[92vh] items-center overflow-hidden"
     >
-      <div className="container-luxe relative z-10 grid grid-cols-1 items-center gap-10 py-16 lg:grid-cols-12">
+      <div className="container-luxe relative z-10 grid grid-cols-1 items-center gap-10 py-20 lg:grid-cols-12 lg:py-16">
         {/* Left copy */}
-        <motion.div style={{ y: yText, opacity }} className="lg:col-span-6">
+        <motion.div
+          style={{ y: yText, x: copyX, opacity }}
+          className="relative lg:col-span-6"
+        >
+          {/* Soft readability scrim — keeps text crisp over bright clouds while
+              still letting the atmosphere show through at the edges. */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute -inset-x-8 -inset-y-10 -z-10"
+            style={{
+              background:
+                "radial-gradient(62% 58% at 30% 42%, rgba(6,8,12,0.5) 0%, rgba(6,8,12,0.2) 48%, rgba(6,8,12,0) 78%)",
+              filter: "blur(8px)",
+            }}
+          />
+
           <motion.span
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -64,7 +86,7 @@ export default function Hero() {
             Autumn / Winter — The Atelier Collection
           </motion.span>
 
-          <h1 className="mt-6 font-display text-[15vw] leading-[0.92] text-cream sm:text-[12vw] lg:text-[7.5vw]">
+          <h1 className="mt-6 font-display leading-[0.92] text-cream text-[clamp(3.1rem,10.5vw,8.5rem)]">
             <Line delay={0.5}>Quiet</Line>
             <Line delay={0.62}>
               <span className="text-gold-gradient">Luxury,</span>
@@ -76,53 +98,61 @@ export default function Hero() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 1, duration: 0.8 }}
-            className="mt-8 max-w-md text-pretty font-body text-base leading-relaxed text-fog"
+            className="mt-8 max-w-md text-pretty font-body leading-relaxed text-fog text-[clamp(0.95rem,1.6vw,1.05rem)]"
           >
             {SITE.name} crafts editorial-grade outerwear, tailoring and
             accessories — designed in Dhaka, made to be worn for a lifetime.
           </motion.p>
 
+          {/* Glass control panel — CTAs + credentials, lightly suspended */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1.15, duration: 0.8 }}
-            className="mt-10 flex flex-wrap items-center gap-4"
+            transition={{ delay: 1.15, duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
+            className="mt-10 w-fit max-w-full rounded-[1.75rem] glass p-5 shadow-luxe"
           >
-            <Button href="/shop" variant="solid" size="lg">
-              Explore Collection
-            </Button>
-            <Button href="/lookbook" variant="outline" size="lg">
-              View Lookbook
-            </Button>
-          </motion.div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button href="/shop" variant="solid" size="lg">
+                Explore Collection
+              </Button>
+              <Button href="/lookbook" variant="outline" size="lg">
+                View Lookbook
+              </Button>
+            </div>
 
-          {/* Inline stats */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.4, duration: 1 }}
-            className="mt-12 flex gap-10"
-          >
-            {[
-              { n: "150+", l: "Artisan Pieces" },
-              { n: "40", l: "Countries Shipped" },
-              { n: "98%", l: "Five-Star Reviews" },
-            ].map((s) => (
-              <div key={s.l}>
-                <p className="font-display text-2xl text-cream">{s.n}</p>
-                <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-                  {s.l}
-                </p>
-              </div>
-            ))}
+            <div className="mt-5 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/10 pt-5">
+              {[
+                { n: "150+", l: "Artisan Pieces" },
+                { n: "40", l: "Countries Shipped" },
+                { n: "98%", l: "Five-Star Reviews" },
+              ].map((s) => (
+                <div key={s.l}>
+                  <p className="font-display text-2xl text-cream">{s.n}</p>
+                  <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
+                    {s.l}
+                  </p>
+                </div>
+              ))}
+            </div>
           </motion.div>
         </motion.div>
 
         {/* Right visual */}
         <div className="relative lg:col-span-6 lg:col-start-7">
+          {/* Ambient glow so the campaign image reads as suspended in the clouds */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 -z-10 mx-auto max-w-md"
+            style={{
+              background:
+                "radial-gradient(60% 55% at 50% 45%, rgba(120,150,200,0.18), transparent 70%)",
+              filter: "blur(40px)",
+            }}
+          />
+
           <motion.div
             style={{ x: imgX, y: imgY }}
-            className="relative mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-[2rem] shadow-luxe"
+            className="relative mx-auto aspect-[3/4] w-full max-w-md overflow-hidden rounded-[2rem] ring-1 ring-white/10 shadow-luxe"
           >
             <motion.div style={{ y: yImg, scale }} className="absolute inset-0">
               <Image
@@ -137,22 +167,24 @@ export default function Hero() {
             </motion.div>
           </motion.div>
 
-          {/* Floating glass card — top */}
+          {/* Floating glass card — top (parallax on wrapper, gentle float within) */}
           <motion.div
             style={{ x: card1X, y: card1Y }}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 1.2, duration: 0.8 }}
-            className="absolute -left-2 top-10 flex items-center gap-3 rounded-2xl glass px-4 py-3 lg:-left-8"
+            className="absolute -left-2 top-10 lg:-left-8"
           >
-            <div className="relative h-12 w-10 overflow-hidden rounded-lg">
-              <Image src={img("hero-chip1", 120, 150)} alt="" fill className="object-cover" />
-            </div>
-            <div>
-              <p className="font-display text-sm text-cream">Aria Wrap Coat</p>
-              <p className="font-sans-luxe text-[10px] tracking-wide-luxe text-gold">
-                Bestseller
-              </p>
+            <div className="flex animate-[float-slow_8s_ease-in-out_infinite] items-center gap-3 rounded-2xl glass px-4 py-3">
+              <div className="relative h-12 w-10 overflow-hidden rounded-lg">
+                <Image src={img("aria-wool-wrap-coat-0", 120, 150)} alt="" fill className="object-cover" />
+              </div>
+              <div>
+                <p className="font-display text-sm text-cream">Aria Wrap Coat</p>
+                <p className="font-sans-luxe text-[10px] tracking-wide-luxe text-gold">
+                  Bestseller
+                </p>
+              </div>
             </div>
           </motion.div>
 
@@ -162,12 +194,14 @@ export default function Hero() {
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 1.45, duration: 0.8 }}
-            className="absolute -right-2 bottom-12 rounded-2xl glass px-5 py-4 lg:-right-6"
+            className="absolute -right-2 bottom-12 lg:-right-6"
           >
-            <p className="font-display text-3xl text-cream">4.9★</p>
-            <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-fog">
-              Rated by 2,400+ clients
-            </p>
+            <div className="animate-[float-slow_10s_ease-in-out_infinite] rounded-2xl glass px-5 py-4">
+              <p className="font-display text-3xl text-cream">4.9★</p>
+              <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-fog">
+                Rated by 2,400+ clients
+              </p>
+            </div>
           </motion.div>
 
           {/* Decorative ring */}

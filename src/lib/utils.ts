@@ -25,6 +25,14 @@ export function img(seed: string | number, w = 900, h = 1200) {
   return unsplashFor(String(seed), w, h);
 }
 
+/** Format seconds as m:ss (used by the audio player). */
+export function formatTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
 export function slugify(value: string) {
   return value
     .toLowerCase()

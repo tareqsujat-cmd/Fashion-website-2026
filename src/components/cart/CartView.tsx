@@ -14,6 +14,19 @@ import Button from "@/components/ui/Button";
 
 const FREE_SHIP = 500;
 
+/**
+ * Recognised promotional codes → discount rate.
+ *
+ * SECURITY: this is a *presentational* preview only. Previously any non-empty
+ * string applied a flat 10% discount, so a visitor could type anything and see
+ * a reduced total. Validating here removes that, but the browser can still be
+ * edited — so the checkout backend MUST independently re-validate the code and
+ * recompute the amount charged. Never let the client decide the price.
+ */
+const PROMO_CODES: Record<string, number> = {
+  ATELIER10: 0.1,
+};
+
 export default function CartView() {
   const mounted = useMounted();
   const lines = useCart((s) => s.lines);
@@ -21,10 +34,24 @@ export default function CartView() {
   const remove = useCart((s) => s.remove);
 
   const [promo, setPromo] = useState("");
-  const [applied, setApplied] = useState(false);
+  const [appliedCode, setAppliedCode] = useState<string | null>(null);
+  const [promoError, setPromoError] = useState("");
 
+  const applyPromo = () => {
+    const code = promo.trim().toUpperCase();
+    if (!code) return;
+    if (code in PROMO_CODES) {
+      setAppliedCode(code);
+      setPromoError("");
+    } else {
+      setAppliedCode(null);
+      setPromoError("That code isn’t recognised.");
+    }
+  };
+
+  const rate = appliedCode ? PROMO_CODES[appliedCode] : 0;
   const subtotal = lines.reduce((n, l) => n + l.price * l.quantity, 0);
-  const discount = applied ? Math.round(subtotal * 0.1) : 0;
+  const discount = Math.round(subtotal * rate);
   const shipping = subtotal >= FREE_SHIP || subtotal === 0 ? 0 : 25;
   const total = subtotal - discount + shipping;
 
@@ -156,19 +183,28 @@ export default function CartView() {
               <input
                 value={promo}
                 onChange={(e) => setPromo(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && applyPromo()}
                 placeholder="Promo code"
+                aria-label="Promo code"
+                aria-invalid={promoError ? true : undefined}
                 className="flex-1 rounded-full border border-white/15 bg-noir/40 px-4 py-3 font-body text-xs text-cream placeholder:text-ash focus:border-gold focus:outline-none"
               />
               <button
-                onClick={() => setApplied(promo.trim().length > 0)}
+                onClick={applyPromo}
                 className="rounded-full bg-cream px-5 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-noir hover:bg-gold"
               >
                 Apply
               </button>
             </div>
-            {applied && (
-              <p className="mt-2 text-[11px] text-gold">
-                Promo applied — 10% off your order ✦
+            {/* Announced to screen readers when the result changes. */}
+            {appliedCode && (
+              <p role="status" className="mt-2 text-[11px] text-gold">
+                Promo applied — {Math.round(rate * 100)}% off your order ✦
+              </p>
+            )}
+            {promoError && (
+              <p role="alert" className="mt-2 text-[11px] text-bordeaux-soft">
+                {promoError}
               </p>
             )}
 

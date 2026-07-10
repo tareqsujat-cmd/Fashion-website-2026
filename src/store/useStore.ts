@@ -111,26 +111,22 @@ export const useRecentlyViewed = create<RecentState>()(
 );
 
 /* ============================================================
-   UI store (search overlay, quick view, mobile menu, audio)
+   UI store (search overlay, quick view, mobile menu)
    ============================================================ */
 interface UIState {
   searchOpen: boolean;
   menuOpen: boolean;
   quickView: Product | null;
-  audioOn: boolean;
   setSearch: (v: boolean) => void;
   setMenu: (v: boolean) => void;
   setQuickView: (p: Product | null) => void;
-  toggleAudio: () => void;
 }
 
 export const useUI = create<UIState>((set) => ({
   searchOpen: false,
   menuOpen: false,
   quickView: null,
-  audioOn: false,
   setSearch: (v) => set({ searchOpen: v }),
   setMenu: (v) => set({ menuOpen: v }),
   setQuickView: (p) => set({ quickView: p }),
-  toggleAudio: () => set((s) => ({ audioOn: !s.audioOn })),
 }));

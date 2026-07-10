@@ -129,6 +129,8 @@ export default function FilterPanel({
             onChange={(e) =>
               setFilters((f) => ({ ...f, maxPrice: Number(e.target.value) }))
             }
+            aria-label="Maximum price"
+            aria-valuetext={`Up to ${formatPrice(filters.maxPrice)}`}
             className="accent-gold"
           />
           <div className="flex justify-between font-sans-luxe text-[11px] text-mist">

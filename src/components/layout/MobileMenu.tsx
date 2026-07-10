@@ -116,7 +116,7 @@ export default function MobileMenu() {
               </ul>
             </nav>
 
-            <div className="border-t border-white/8 px-6 py-5">
+            <div className="border-t border-white/8 px-6 py-5 pb-safe">
               <div className="flex gap-4">
                 {SOCIALS.map((s) => (
                   <a

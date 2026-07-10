@@ -28,7 +28,9 @@ export default function NewsletterCTA() {
 
   return (
     <Section id="newsletter" className="cv-auto">
-      <div className="relative overflow-hidden rounded-[2.5rem] border border-gold/20 bg-gradient-to-br from-charcoal/80 to-noir px-6 py-20 text-center md:px-16">
+      {/* Frosted glass panel + gold ring — floats over the animated background
+          instead of masking it with a solid charcoal→noir block. */}
+      <div className="relative overflow-hidden rounded-[2.5rem] glass ring-1 ring-gold/20 px-6 py-20 text-center md:px-16">
         {/* glow */}
         <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-gold/10 blur-3xl" />
 
@@ -47,6 +49,7 @@ export default function NewsletterCTA() {
 
         {done ? (
           <motion.p
+            role="status"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             className="mx-auto mt-10 max-w-md font-display text-xl text-gold"
@@ -65,7 +68,8 @@ export default function NewsletterCTA() {
               })}
               type="email"
               placeholder="Enter your email"
-              className="h-14 flex-1 rounded-full border border-white/15 bg-noir/60 px-6 font-body text-sm text-cream placeholder:text-ash focus:border-gold focus:outline-none"
+              aria-label="Email address for newsletter"
+              className="h-14 flex-1 rounded-full border border-white/15 bg-white/5 px-6 font-body text-sm text-cream backdrop-blur-sm placeholder:text-ash focus:border-gold focus:outline-none"
             />
             <button
               type="submit"
@@ -78,7 +82,7 @@ export default function NewsletterCTA() {
           </form>
         )}
         {errors.email && (
-          <p className="mt-3 text-[11px] text-bordeaux">
+          <p role="alert" className="mt-3 text-[11px] text-bordeaux-soft">
             Please enter a valid email address.
           </p>
         )}

@@ -63,6 +63,7 @@ export default function Footer() {
                 })}
                 type="email"
                 placeholder="Your email address"
+                aria-label="Email address for newsletter"
                 className="w-full bg-transparent font-body text-sm text-cream placeholder:text-ash focus:outline-none"
               />
               <button
@@ -74,12 +75,12 @@ export default function Footer() {
               </button>
             </form>
             {errors.email && (
-              <p className="mt-2 text-[11px] text-bordeaux">
+              <p role="alert" className="mt-2 text-[11px] text-bordeaux-soft">
                 Please enter a valid email.
               </p>
             )}
             {done && (
-              <p className="mt-2 text-[11px] text-gold">
+              <p role="status" className="mt-2 text-[11px] text-gold">
                 Welcome to the House. Check your inbox ✦
               </p>
             )}

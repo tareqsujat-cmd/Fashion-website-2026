@@ -178,6 +178,9 @@ export default function ShopClient() {
                     setFilters((f) => ({ ...f, query: e.target.value }))
                   }
                   placeholder="Search"
+                  // A placeholder is not a reliable accessible name (it vanishes
+                  // on input and some AT ignore it entirely).
+                  aria-label="Search products"
                   className="w-28 bg-transparent font-body text-xs text-cream placeholder:text-ash focus:outline-none"
                 />
               </div>
@@ -187,6 +190,7 @@ export default function ShopClient() {
                 <select
                   value={sort}
                   onChange={(e) => setSort(e.target.value as SortKey)}
+                  aria-label="Sort products"
                   className="appearance-none rounded-full border border-white/15 bg-noir/60 px-4 py-2.5 pr-8 font-sans-luxe text-[11px] uppercase tracking-wide-luxe text-cream focus:border-gold focus:outline-none"
                 >
                   <option value="featured">Featured</option>
@@ -290,7 +294,7 @@ export default function ShopClient() {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute left-0 top-0 h-full w-[85%] max-w-sm overflow-y-auto border-r border-white/10 bg-ink p-6"
+              className="absolute left-0 top-0 h-full w-[85%] max-w-sm overflow-y-auto border-r border-white/10 bg-ink p-6 pb-safe"
             >
               <div className="mb-6 flex items-center justify-between">
                 <h2 className="font-display text-2xl text-cream">Filters</h2>

@@ -23,6 +23,8 @@ export default function VideoBackground({ onReady }: VideoBackgroundProps) {
   const fine = useHasFinePointer();
   const reduced = usePrefersReducedMotion();
   const [failed, setFailed] = useState(false);
+  // Guards the onError handler while we deliberately empty the element below.
+  const tearingDown = useRef(false);
 
   // Mouse parallax (desktop only) — eased motion values, no re-renders.
   const mx = useMotionValue(0);
@@ -46,6 +48,28 @@ export default function VideoBackground({ onReady }: VideoBackgroundProps) {
     const t = setTimeout(onReady, 2600);
     return () => clearTimeout(t);
   }, [onReady, reduced]);
+
+  // Release media resources the moment the intro unmounts.
+  //
+  // Visitors typically enter after a couple of seconds, while the file is still
+  // streaming. Simply removing the element leaves that fetch in flight (and the
+  // decoder + buffered frames resident) until GC, stealing bandwidth from the
+  // homepage. Detaching the <source> and calling load() aborts the request and
+  // frees the buffers immediately.
+  useEffect(() => {
+    const v = videoRef.current;
+    return () => {
+      if (!v) return;
+      tearingDown.current = true;
+      try {
+        v.pause();
+        v.querySelectorAll("source").forEach((s) => s.remove());
+        v.load(); // aborts the in-flight fetch, empties the buffer
+      } catch {
+        /* element already detached — nothing to release */
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!fine || reduced) return;
@@ -84,10 +108,15 @@ export default function VideoBackground({ onReady }: VideoBackgroundProps) {
             muted
             loop
             playsInline
-            preload="auto"
-            poster={poster}
+            preload="metadata"
+            // No `poster` here on purpose: the opaque IntroLoader covers the
+            // video until `canplay`, so the poster is never seen — yet the
+            // browser was fetching a 1920×1080 image (~490 KB) *ahead of* the
+            // video itself, stealing bandwidth in the critical window. The
+            // still is still used for the reduced-motion / failure fallback.
             onCanPlay={onReady}
             onError={() => {
+              if (tearingDown.current) return; // deliberate unmount teardown
               setFailed(true);
               onReady();
             }}

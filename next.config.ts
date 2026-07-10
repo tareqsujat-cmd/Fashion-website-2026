@@ -17,8 +17,8 @@ const nextConfig: NextConfig = {
   compress: true,
 
   // Baseline production security headers applied to every route. (A strict CSP
-  // is intentionally omitted: the WebGL background + inline framework styles
-  // make it high-risk to ship un-tested — add it as report-only first.)
+  // is intentionally omitted: inline framework styles + the JSON-LD script make
+  // it high-risk to ship un-tested — add it report-only first, then enforce.)
   async headers() {
     const securityHeaders = [
       { key: "X-Content-Type-Options", value: "nosniff" },

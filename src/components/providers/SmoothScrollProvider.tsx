@@ -2,18 +2,14 @@
 
 import { useEffect } from "react";
 import Lenis from "lenis";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname } from "next/navigation";
 import { usePrefersReducedMotion } from "@/hooks/useMediaQuery";
 
-if (typeof window !== "undefined") {
-  gsap.registerPlugin(ScrollTrigger);
-}
-
 /**
- * Drives Lenis smooth scrolling and syncs it with GSAP ScrollTrigger via a
- * single rAF loop. Cleans up fully on unmount to avoid duplicate tickers.
+ * Drives Lenis smooth scrolling from a single requestAnimationFrame loop.
+ * (Previously this used GSAP's ticker + ScrollTrigger, but no ScrollTrigger
+ * animations exist, so GSAP was pure bundle weight — a plain rAF loop is
+ * identical behaviour with none of the cost.) Fully cleaned up on unmount.
  */
 export default function SmoothScrollProvider({
   children,
@@ -37,28 +33,25 @@ export default function SmoothScrollProvider({
     // expose for components that want to scrollTo
     (window as unknown as { lenis?: Lenis }).lenis = lenis;
 
-    lenis.on("scroll", ScrollTrigger.update);
-
-    const onRaf = (time: number) => {
-      lenis.raf(time * 1000);
+    let raf = 0;
+    const loop = (time: number) => {
+      lenis.raf(time);
+      raf = requestAnimationFrame(loop);
     };
-    gsap.ticker.add(onRaf);
-    gsap.ticker.lagSmoothing(0);
+    raf = requestAnimationFrame(loop);
 
     return () => {
-      gsap.ticker.remove(onRaf);
+      cancelAnimationFrame(raf);
       lenis.destroy();
       (window as unknown as { lenis?: Lenis }).lenis = undefined;
     };
   }, [reduced]);
 
-  // Reset scroll + refresh triggers on route change.
+  // Reset scroll position on route change.
   useEffect(() => {
     const lenis = (window as unknown as { lenis?: Lenis }).lenis;
     lenis?.scrollTo(0, { immediate: true });
     window.scrollTo(0, 0);
-    const id = requestAnimationFrame(() => ScrollTrigger.refresh());
-    return () => cancelAnimationFrame(id);
   }, [pathname]);
 
   return <>{children}</>;

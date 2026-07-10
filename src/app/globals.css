@@ -26,6 +26,16 @@
   --color-gold-deep: #a98843;
   --color-silver: #cdd2da;
   --color-beige: #d9cdb8;
+  /* Bordeaux accent — used by badges (Limited/Sale/discount pills) and form
+     error text. Value matches the product colour swatch (COLORS.bordeaux) so
+     the token was referenced across the UI but never declared here, which left
+     `bg-bordeaux` / `text-bordeaux` utilities ungenerated in Tailwind v4. */
+  --color-bordeaux: #5b1a25;
+  /* Deep bordeaux reads ~1.4:1 as *text* on the near-black background — far
+     below WCAG AA. This muted-rose tint is the same family but clears 4.5:1,
+     so error copy and error borders use it. Badge pills keep --color-bordeaux
+     as a background (they pair it with cream text, which already passes). */
+  --color-bordeaux-soft: #dd9aa2;
 
   /* ---- Semantic ---- */
   --color-background: var(--color-noir);
@@ -68,6 +78,22 @@
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-22px) rotate(2deg); }
 }
+@keyframes atmosphere-a {
+  0%, 100% { transform: translate3d(-6%, -3%, 0) scale(1); }
+  50% { transform: translate3d(6%, 4%, 0) scale(1.08); }
+}
+@keyframes atmosphere-b {
+  0%, 100% { transform: translate3d(5%, 2%, 0) scale(1.05); }
+  50% { transform: translate3d(-5%, -3%, 0) scale(1); }
+}
+@keyframes cloud-drift {
+  0% { transform: scale(1.04) translate3d(0, 0, 0); }
+  100% { transform: scale(1.16) translate3d(-2.5%, -2%, 0); }
+}
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
 @keyframes grain-shift {
   0% { transform: translate(0, 0); }
   25% { transform: translate(-2%, 1%); }
@@ -98,6 +124,16 @@ body {
   font-family: var(--font-body);
   overflow-x: hidden;
   cursor: auto;
+}
+
+/* iOS zooms in when a focused field's font-size is < 16px. Enforce 16px on
+   form controls at phone widths only (desktop visuals are unchanged). */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Lenis */
@@ -139,13 +175,18 @@ html.lenis body {
 @utility container-luxe {
   width: 100%;
   margin-inline: auto;
-  padding-inline: 1.5rem;
+  /* Keep content clear of rounded corners / notches in landscape via
+     safe-area insets, while preserving the original gutter as the minimum. */
+  padding-left: max(1.5rem, env(safe-area-inset-left));
+  padding-right: max(1.5rem, env(safe-area-inset-right));
   max-width: 90rem;
   @media (min-width: 768px) {
-    padding-inline: 2.5rem;
+    padding-left: max(2.5rem, env(safe-area-inset-left));
+    padding-right: max(2.5rem, env(safe-area-inset-right));
   }
   @media (min-width: 1280px) {
-    padding-inline: 4rem;
+    padding-left: max(4rem, env(safe-area-inset-left));
+    padding-right: max(4rem, env(safe-area-inset-right));
   }
 }
 
@@ -216,6 +257,35 @@ html.lenis body {
   .custom-cursor-active * {
     cursor: none !important;
   }
+}
+
+/* Safe-area helpers for bottom-pinned content in fixed drawers/sheets. */
+.pb-safe {
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+}
+
+/* Skip-to-content link (WCAG 2.4.1 Bypass Blocks).
+   Off-screen until focused, then pinned above all fixed chrome. */
+.skip-link {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 300; /* above the intro overlay (200) and nav */
+  transform: translate(-50%, -120%);
+  padding: 0.85rem 1.75rem;
+  border-radius: 0 0 1rem 1rem;
+  background: var(--color-cream);
+  color: var(--color-noir);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transition: transform 0.25s var(--ease-luxe);
+}
+.skip-link:focus-visible {
+  transform: translate(-50%, 0);
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
 }
 
 /* Letter spacing helpers */

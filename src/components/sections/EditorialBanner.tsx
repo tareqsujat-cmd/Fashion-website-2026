@@ -18,19 +18,25 @@ export default function EditorialBanner() {
   const scale = useTransform(scrollYProgress, [0, 1], [1.15, 1]);
 
   return (
-    <section ref={ref} className="relative my-12 h-[80vh] overflow-hidden">
-      <motion.div style={{ y, scale }} className="absolute inset-0 -z-0">
-        <Image
-          src={img("editorial-banner", 1600, 1000)}
-          alt="Tareq and Co campaign — Crafted to Endure"
-          fill
-          sizes="100vw"
-          className="object-cover"
-        />
-      </motion.div>
-      <div className="absolute inset-0 bg-gradient-to-r from-noir/90 via-noir/40 to-noir/70" />
+    <section ref={ref} className="relative py-16 md:py-24">
+      {/* Floating framed campaign card — the liquid background frames it through
+          the container gutters and vertical breathing room, so it reads as a
+          layered editorial plate rather than a full-bleed mask. */}
+      <div className="container-luxe">
+        <div className="relative h-[68vh] min-h-[440px] overflow-hidden rounded-[2rem] ring-1 ring-white/10 shadow-luxe">
+          <motion.div style={{ y, scale }} className="absolute inset-0">
+            <Image
+              src={img("editorial-banner", 1600, 1000)}
+              alt="Tareq and Co campaign — Crafted to Endure"
+              fill
+              sizes="(max-width:1440px) 92vw, 1360px"
+              className="object-cover"
+            />
+          </motion.div>
+          {/* Lighter, left-anchored scrim — legibility only, image stays visible. */}
+          <div className="absolute inset-0 bg-gradient-to-r from-noir/80 via-noir/25 to-transparent" />
 
-      <div className="container-luxe relative z-10 flex h-full flex-col justify-center">
+          <div className="relative z-10 flex h-full flex-col justify-center px-8 md:px-16">
         <motion.span
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
@@ -55,10 +61,12 @@ export default function EditorialBanner() {
           built from the finest natural fibres, finished by hand, and designed to
           age beautifully alongside you.
         </motion.p>
-        <div className="mt-10">
-          <Button href="/about" variant="gold" size="lg">
-            Our Atelier Story
-          </Button>
+            <div className="mt-10">
+              <Button href="/about" variant="gold" size="lg">
+                Our Atelier Story
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

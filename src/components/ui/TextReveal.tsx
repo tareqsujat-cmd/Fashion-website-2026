@@ -47,7 +47,7 @@ export default function TextReveal({
           aria-hidden
         >
           <motion.span
-            className="inline-block will-change-transform"
+            className="inline-block"
             variants={{
               hidden: { y: "110%", opacity: 0 },
               show: {

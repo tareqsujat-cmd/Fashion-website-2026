@@ -200,7 +200,7 @@ export default function ProductDetail({
                   ))}
                 </div>
                 {sizeError && (
-                  <p className="text-[11px] text-bordeaux">
+                  <p role="alert" className="text-[11px] text-bordeaux-soft">
                     Please select a size.
                   </p>
                 )}

@@ -13,7 +13,8 @@ const STATS = [
 export default function Stats() {
   return (
     <Section className="py-16 cv-auto">
-      <div className="rounded-3xl border border-white/10 bg-noir/40 px-6 py-12 backdrop-blur-md">
+      {/* Frosted glass panel — the animated background reads through it. */}
+      <div className="rounded-3xl glass px-6 py-12">
         <RevealGroup className="grid grid-cols-2 gap-10 md:grid-cols-4" stagger={0.12}>
           {STATS.map((s) => (
             <RevealItem
@@ -27,7 +28,7 @@ export default function Stats() {
                 decimals={s.decimals}
                 className="font-display text-5xl text-cream md:text-6xl"
               />
-              <span className="mt-3 font-sans-luxe text-[10px] uppercase tracking-luxe text-gold">
+              <span className="mt-3 font-sans-luxe text-[10px] uppercase tracking-luxe text-gold-soft">
                 {s.label}
               </span>
             </RevealItem>

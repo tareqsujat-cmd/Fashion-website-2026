@@ -68,7 +68,8 @@ export default async function ProductPage({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        // Escape `<` so no field can ever break out of the <script> tag (XSS hardening).
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
       <ProductDetail product={product} related={related} priceLabel={formatPrice(product.price, product.currency)} />
     </>
