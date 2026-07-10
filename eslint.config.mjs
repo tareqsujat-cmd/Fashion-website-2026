@@ -18,6 +18,33 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // Trust boundary, enforced by lint rather than convention.
+    //
+    // Client code must never import server-only modules (database client,
+    // sessions, secrets). A single stray import would bundle credentials into
+    // the browser. Server data reaches the client as props from a Server
+    // Component, never by importing across this line.
+    files: [
+      "src/components/**/*.{ts,tsx}",
+      "src/hooks/**/*.ts",
+      "src/store/**/*.ts",
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/server/*", "@/server/**", "**/server/db/**"],
+              message:
+                "Client code must not import from src/server (db, auth, secrets). Pass data down from a Server Component instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

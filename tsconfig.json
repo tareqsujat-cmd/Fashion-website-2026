@@ -1,10 +1,16 @@
 {
   "compilerOptions": {
-    "target": "ES2017",
+    "target": "ES2022",
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
+    // Measured as zero-cost on this codebase (0 new errors each).
+    // Deliberately NOT global: noUncheckedIndexedAccess (59 errors) and
+    // exactOptionalPropertyTypes (9). Those are ratcheted onto new server-side
+    // code via tsconfig.server.json rather than forcing a storefront refactor.
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
     "noEmit": true,
     "esModuleInterop": true,
     "module": "esnext",

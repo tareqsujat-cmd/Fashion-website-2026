@@ -1,0 +1,21 @@
+{
+  // Strictness ratchet for server-side code (DB, auth, RBAC, order state
+  // machine). These flags cost 59 + 9 errors if applied to the existing
+  // storefront, so instead of a large refactor we hold *new* code to the
+  // higher bar and let the storefront catch up incrementally.
+  //
+  //   npm run type-check:server
+  //
+  // noUncheckedIndexedAccess matters enormously for database code: it makes
+  // `rows[0]` typed as `T | undefined`, which is the truth.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src/server/**/*.ts", "src/lib/types.ts"],
+  "exclude": ["node_modules", ".next"]
+}
