@@ -3,9 +3,12 @@ import type { Metadata } from "next";
 /**
  * Admin portal shell.
  *
- * `force-dynamic` is not a performance oversight — it is required. The portal
- * is authenticated and per-user, must never be cached or prerendered, and the
- * nonce-based CSP set in `src/proxy.ts` only works under dynamic rendering.
+ * `force-dynamic` is not an oversight. The portal is authenticated and per-user:
+ * it must never be prerendered or cached, and the nonce-based CSP set in
+ * src/proxy.ts only works under dynamic rendering.
+ *
+ * The storefront chrome (nav, footer, intro film, audio dock) is suppressed by
+ * StorefrontShell in the root layout, which checks the pathname client-side.
  */
 export const dynamic = "force-dynamic";
 
@@ -19,7 +22,7 @@ export default function AdminLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <div className="min-h-screen bg-noir text-cream">
-      <main id="admin-main" className="mx-auto max-w-5xl px-6 py-16">
+      <main id="admin-main" className="mx-auto max-w-7xl px-6 py-10 md:px-10">
         {children}
       </main>
     </div>
