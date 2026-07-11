@@ -144,6 +144,48 @@ async function main(): Promise<void> {
         break;
       }
 
+      case "admin-remove": {
+        const email = args[0]?.trim().toLowerCase();
+        if (!email) throw new Error("Usage: npm run db:admin-remove -- <email>");
+
+        const rows = await db
+          .select({ id: adminUsers.id, name: adminUsers.name })
+          .from(adminUsers)
+          .where(eq(adminUsers.email, email))
+          .limit(1);
+
+        const target = rows[0];
+        if (!target) throw new Error(`No admin found with email ${email}`);
+
+        // Guard: never let the last active administrator be deleted. Doing so
+        // locks everyone out of the panel with no way back in short of another
+        // database script.
+        const all = await db
+          .select({ id: adminUsers.id })
+          .from(adminUsers)
+          .where(eq(adminUsers.status, "active"));
+        if (all.length <= 1) {
+          throw new Error(
+            "Refusing to remove the last active administrator — that would lock you out.",
+          );
+        }
+
+        // Sessions are removed by ON DELETE CASCADE, so any live session for
+        // this account dies with it.
+        await db.delete(adminUsers).where(eq(adminUsers.id, target.id));
+
+        await writeAudit(db, {
+          actorType: "system",
+          action: "admin_user.removed",
+          entity: "admin_user",
+          entityId: target.id,
+          before: { email, name: target.name },
+        });
+
+        console.log(`\n  ✅ Removed ${email}. Any live session for it is now dead.\n`);
+        break;
+      }
+
       case "2fa-qr": {
         const email = args[0]?.trim().toLowerCase();
         if (!email) throw new Error("Usage: npm run db:2fa-qr -- <email>");
