@@ -19,7 +19,9 @@
     "db:migrate": "tsx scripts/db.ts migrate",
     "db:seed": "tsx scripts/db.ts seed",
     "db:admin": "tsx scripts/db.ts admin",
-    "db:status": "tsx scripts/db.ts status"
+    "db:status": "tsx scripts/db.ts status",
+    "db:2fa-qr": "tsx scripts/db.ts 2fa-qr",
+    "db:2fa-enable": "tsx scripts/db.ts 2fa-enable"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",
@@ -43,11 +45,13 @@
     "@electric-sql/pglite": "^0.5.4",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
+    "@types/qrcode-terminal": "^0.12.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",
     "eslint-config-next": "16.2.9",
+    "qrcode-terminal": "^0.12.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.0",
     "typescript": "^5",

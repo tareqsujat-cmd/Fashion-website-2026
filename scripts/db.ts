@@ -24,8 +24,13 @@ import { adminUsers, permissions, roles } from "../src/server/db/schema";
 import * as schema from "../src/server/db/schema";
 import { assignRoles, seedRbac } from "../src/server/auth/seed";
 import { hashPassword } from "../src/server/auth/password";
-import { generateTotpSecret, totpEnrolmentUri } from "../src/server/auth/totp";
+import {
+  generateTotpSecret,
+  totpEnrolmentUri,
+  verifyTotp,
+} from "../src/server/auth/totp";
 import { ROLE_KEYS } from "../src/server/auth/rbac";
+import { writeAudit } from "../src/server/audit/log";
 
 /** Next only loads .env.local automatically; a plain tsx script does not. */
 function loadEnv(): void {
@@ -136,6 +141,93 @@ async function main(): Promise<void> {
         console.log(`   ${uri}\n`);
         console.log("   ⚠  Shown once. Store the password in a password");
         console.log("      manager and scan the code now.\n");
+        break;
+      }
+
+      case "2fa-qr": {
+        const email = args[0]?.trim().toLowerCase();
+        if (!email) throw new Error("Usage: npm run db:2fa-qr -- <email>");
+
+        const rows = await db
+          .select({
+            secret: adminUsers.totpSecret,
+            enabledAt: adminUsers.totpEnabledAt,
+          })
+          .from(adminUsers)
+          .where(eq(adminUsers.email, email))
+          .limit(1);
+
+        const row = rows[0];
+        if (!row) throw new Error(`No admin found with email ${email}`);
+        if (!row.secret) throw new Error("That account has no TOTP secret.");
+
+        const uri = totpEnrolmentUri(row.secret, email);
+        const qrcode = (await import("qrcode-terminal")).default;
+
+        console.log("\n  Scan this with your authenticator app:\n");
+        qrcode.generate(uri, { small: true });
+        console.log(`\n  Or enter the key by hand: ${row.secret}`);
+        console.log(`  Account: ${email}   Type: Time-based\n`);
+        console.log(
+          row.enabledAt
+            ? "  Two-factor is ALREADY ENFORCED on this account.\n"
+            : `  Two-factor is NOT yet enforced. Once the app shows a code:\n\n     npm run db:2fa-enable -- ${email} <the 6 digits>\n`,
+        );
+        break;
+      }
+
+      case "2fa-enable": {
+        const email = args[0]?.trim().toLowerCase();
+        const code = args[1]?.trim();
+        if (!email || !code) {
+          throw new Error("Usage: npm run db:2fa-enable -- <email> <6-digit code>");
+        }
+
+        const rows = await db
+          .select({
+            id: adminUsers.id,
+            secret: adminUsers.totpSecret,
+            enabledAt: adminUsers.totpEnabledAt,
+          })
+          .from(adminUsers)
+          .where(eq(adminUsers.email, email))
+          .limit(1);
+
+        const row = rows[0];
+        if (!row) throw new Error(`No admin found with email ${email}`);
+        if (!row.secret) throw new Error("That account has no TOTP secret.");
+        if (row.enabledAt) {
+          console.log("  Two-factor is already enforced on this account.");
+          break;
+        }
+
+        // The point of this whole command: NEVER enable a second factor on a
+        // secret the user has not proved they can generate codes from. Doing so
+        // locks them out of their own account permanently.
+        if (!verifyTotp(row.secret, code, email)) {
+          throw new Error(
+            "That code is not valid for this secret.\n" +
+              "  Check the phone's clock is correct, and that you scanned THIS account's QR.",
+          );
+        }
+
+        await db
+          .update(adminUsers)
+          .set({ totpEnabledAt: new Date() })
+          .where(eq(adminUsers.id, row.id));
+
+        await writeAudit(db, {
+          actorType: "admin",
+          actorId: row.id,
+          action: "admin.totp.enabled",
+          entity: "admin_user",
+          entityId: row.id,
+        });
+
+        console.log("\n  ✅ Code verified. Two-factor is now ENFORCED.\n");
+        console.log("  Signing in now requires your password AND a code.");
+        console.log("  If you lose the phone, create a new admin:");
+        console.log('     npm run db:admin -- <other@email> "Name"\n');
         break;
       }
 
