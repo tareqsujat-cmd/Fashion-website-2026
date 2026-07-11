@@ -161,14 +161,18 @@ export const PRODUCTS: Product[] = SEEDS.map((s, i) => {
     id: `p-${i + 1}`,
     slug,
     name: s.name,
-    brand: s.brand ?? BRANDS[i % BRANDS.length],
+    // The `!` are safe and necessary: a modulo into a non-empty array can never
+    // be undefined, but `noUncheckedIndexedAccess` (enabled for server code,
+    // which now imports this file) cannot prove that. Asserting is honest here;
+    // silently widening the Product type to allow `undefined` would not be.
+    brand: s.brand ?? BRANDS[i % BRANDS.length]!,
     category: s.category,
     price: s.price,
     compareAtPrice: s.compareAtPrice,
     currency: "USD",
     description: DESCRIPTIONS[s.category],
     details: DETAILS[s.category],
-    materials: DETAILS[s.category][0],
+    materials: DETAILS[s.category][0]!,
     care: "Handle with care. Professional cleaning recommended to preserve the integrity of natural fibres.",
     shipping:
       "Complimentary express shipping worldwide on orders over $500. Delivered in signature Tareq and Co packaging within 2–4 business days.",

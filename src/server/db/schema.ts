@@ -211,3 +211,8 @@ export const auditLogs = pgTable(
     index("audit_logs_actor_idx").on(t.actorType, t.actorId, t.createdAt),
   ],
 );
+
+/* ── Catalogue & inventory (Phase 1) ─────────────────────────────────────────
+   Kept in a separate file for readability; re-exported so drizzle-kit sees a
+   single schema module and the client's `schema` object contains everything. */
+export * from "./catalog";

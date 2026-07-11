@@ -66,14 +66,16 @@ async function makeAdmin(email: string, roleKeys: Parameters<typeof assignRoles>
 
 describe("migrations", () => {
   it("apply the committed SQL against real postgres", async () => {
-    // Drizzle keeps its migration ledger in a separate `drizzle` schema, so
-    // `public` should contain exactly the nine application tables.
     const res = await ctx.client.query<{ table_name: string }>(
       `select table_name from information_schema.tables
        where table_schema='public' order by table_name`,
     );
-    const names = res.rows.map((r) => r.table_name);
-    expect(names).toEqual([
+    const names = new Set(res.rows.map((r) => r.table_name));
+
+    // Assert PRESENCE, not an exact list. An exact list fails on every new
+    // migration for no reason, which trains people to "fix" the test without
+    // reading it.
+    for (const t of [
       "admin_sessions",
       "admin_user_roles",
       "admin_users",
@@ -83,7 +85,19 @@ describe("migrations", () => {
       "permissions",
       "role_permissions",
       "roles",
-    ]);
+      // Catalogue (Phase 1)
+      "brands",
+      "categories",
+      "collections",
+      "products",
+      "product_variants",
+      "product_media",
+      "product_tags",
+      "inventory",
+      "inventory_adjustments",
+    ]) {
+      expect(names.has(t), `missing table: ${t}`).toBe(true);
+    }
   });
 
   it("stores timestamps as timestamptz, never naive", async () => {

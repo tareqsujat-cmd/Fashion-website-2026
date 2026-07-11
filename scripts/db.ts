@@ -144,6 +144,19 @@ async function main(): Promise<void> {
         break;
       }
 
+      case "seed-catalog": {
+        const { seedCatalog } = await import("../src/server/catalog/seed-catalog");
+        const r = await seedCatalog(db);
+        console.log("\n  ✅ Catalogue seeded\n");
+        console.log(`     brands      : ${r.brands}`);
+        console.log(`     categories  : ${r.categories}`);
+        console.log(`     collections : ${r.collections}`);
+        console.log(`     products    : ${r.products}`);
+        console.log(`     variants    : ${r.variants}  (each with a SKU + stock)`);
+        console.log(`     media       : ${r.media}\n`);
+        break;
+      }
+
       case "admin-remove": {
         const email = args[0]?.trim().toLowerCase();
         if (!email) throw new Error("Usage: npm run db:admin-remove -- <email>");

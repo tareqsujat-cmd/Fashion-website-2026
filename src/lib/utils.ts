@@ -33,10 +33,20 @@ export function formatTime(seconds: number): string {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+/**
+ * URL-safe slug.
+ *
+ * The NFD normalise + combining-mark strip is what makes accents survive:
+ * without it, "Étienne" lowercases to "étienne", the `é` fails `[^a-z0-9]` and
+ * is replaced by a hyphen, and the slug becomes `tienne-relaxed-blazer` —
+ * a mangled word and a broken-looking URL.
+ */
 export function slugify(value: string) {
   return value
     .toLowerCase()
     .trim()
+    .normalize("NFD") // é → e + combining acute
+    .replace(/[̀-ͯ]/g, "") // drop the combining marks
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 }

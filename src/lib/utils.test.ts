@@ -48,7 +48,16 @@ describe("formatTime", () => {
 describe("slugify", () => {
   it("produces url-safe slugs matching the product catalogue", () => {
     expect(slugify("Aria Wool Wrap Coat")).toBe("aria-wool-wrap-coat");
-    expect(slugify("Étienne Relaxed Blazer")).toBe("tienne-relaxed-blazer");
+  });
+
+  it("transliterates accents instead of eating the letter", () => {
+    // Regression. This previously produced "tienne-relaxed-blazer": lowercasing
+    // left the `é` intact, it then failed the [^a-z0-9] filter and was replaced
+    // by a hyphen, silently mangling the word and the product URL. An earlier
+    // version of this test asserted the broken output, which pinned the bug in
+    // place — a test can only protect behaviour it actually describes.
+    expect(slugify("Étienne Relaxed Blazer")).toBe("etienne-relaxed-blazer");
+    expect(slugify("Café Crème")).toBe("cafe-creme");
   });
 
   it("collapses runs of separators and trims leading/trailing dashes", () => {

@@ -22,7 +22,8 @@
     "db:status": "tsx scripts/db.ts status",
     "db:2fa-qr": "tsx scripts/db.ts 2fa-qr",
     "db:2fa-enable": "tsx scripts/db.ts 2fa-enable",
-    "db:admin-remove": "tsx scripts/db.ts admin-remove"
+    "db:admin-remove": "tsx scripts/db.ts admin-remove",
+    "db:seed-catalog": "tsx scripts/db.ts seed-catalog"
   },
   "dependencies": {
     "@node-rs/argon2": "^2.0.2",

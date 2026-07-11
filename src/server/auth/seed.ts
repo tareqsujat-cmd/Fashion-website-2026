@@ -1,6 +1,5 @@
 import { eq, inArray } from "drizzle-orm";
-import type { PgliteDatabase } from "drizzle-orm/pglite";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import {
   adminUserRoles,
   permissions,
@@ -12,12 +11,16 @@ import { PERMISSIONS, ROLE_KEYS, ROLE_PERMISSIONS } from "./rbac";
 import type { Permission, RoleKey } from "./rbac";
 
 /**
- * Accepts either the production driver or the embedded test database, so the
- * exact same seeding code is exercised by the tests and by a real deploy.
+ * The shared base class both drivers extend — postgres-js in production, PGlite
+ * in tests. So the exact same code is exercised by both.
+ *
+ * Deliberately NOT a union (`PostgresJsDatabase | PgliteDatabase`): TypeScript
+ * resolves a method call on a union to the *intersection* of its signatures, and
+ * where the overloads differ — `.returning()`, `.onConflictDoNothing()` — the
+ * call is rejected outright ("Expected 0 arguments, but got 1"). The common base
+ * has one signature each, so it just works.
  */
-export type Db =
-  | PostgresJsDatabase<typeof schema>
-  | PgliteDatabase<typeof schema>;
+export type Db = PgDatabase<PgQueryResultHKT, typeof schema>;
 
 /**
  * Idempotent RBAC bootstrap.

@@ -32,7 +32,7 @@ import { createHash, randomBytes } from "node:crypto";
  * name. Both are exported as functions rather than constants so no caller can
  * accidentally hard-code the wrong one.
  */
-const IS_PROD = process.env.NODE_ENV === "production";
+const IS_PROD = process.env["NODE_ENV"] === "production";
 
 export const ADMIN_COOKIE = IS_PROD ? "__Host-admin_sess" : "admin_sess";
 export const CUSTOMER_COOKIE = IS_PROD ? "__Host-cust_sess" : "cust_sess";
