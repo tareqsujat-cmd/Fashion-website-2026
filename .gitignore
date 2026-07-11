@@ -30,8 +30,11 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files — never commit real secrets
 .env*
+# …but DO commit the template. Without this exception the .env* rule above
+# silently swallows it and nobody ever learns which variables are required.
+!.env.example
 
 # vercel
 .vercel
