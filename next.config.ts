@@ -76,11 +76,19 @@ const nextConfig: NextConfig = {
       });
     }
 
-    return [
-      { source: "/:path*", headers: securityHeaders },
+    const rules = [{ source: "/:path*", headers: securityHeaders }];
+
+    // Only register the rule when it actually carries a header. `reportOnly` is
+    // empty outside production, and Next rejects a rule with an empty `headers`
+    // array ("`headers` field cannot be empty") — which crashes `next dev` on
+    // boot. The production build never surfaced this, because there the array
+    // is populated.
+    if (reportOnly.length > 0) {
       // Negative lookahead: everything except /admin and its children.
-      { source: "/((?!admin).*)", headers: reportOnly },
-    ];
+      rules.push({ source: "/((?!admin).*)", headers: reportOnly });
+    }
+
+    return rules;
   },
 };
 

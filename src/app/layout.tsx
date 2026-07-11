@@ -3,19 +3,8 @@ import { Playfair_Display, DM_Sans, Inter } from "next/font/google";
 import "./globals.css";
 import { SITE } from "@/lib/constants";
 
-import SmoothScrollProvider from "@/components/providers/SmoothScrollProvider";
 import AtmosphereBackground from "@/components/backgrounds/AtmosphereBackground";
-import CustomCursor from "@/components/providers/CustomCursor";
-import ScrollProgress from "@/components/providers/ScrollProgress";
-import CinematicIntro from "@/components/intro/CinematicIntro";
-
-import AnnouncementBar from "@/components/layout/AnnouncementBar";
-import Navbar from "@/components/layout/Navbar";
-import MobileMenu from "@/components/layout/MobileMenu";
-import Footer from "@/components/layout/Footer";
-import CartDrawer from "@/components/layout/CartDrawer";
-import FloatingActions from "@/components/layout/FloatingActions";
-import DeferredWidgets from "@/components/providers/DeferredWidgets";
+import StorefrontShell from "@/components/layout/StorefrontShell";
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
@@ -85,40 +74,17 @@ export default function RootLayout({
       className={`${playfair.variable} ${dmSans.variable} ${inter.variable} antialiased`}
     >
       <body className="min-h-screen bg-noir text-cream">
-        {/* First focusable element on every page — lets keyboard and screen
-            reader users bypass the announcement bar + nav (WCAG 2.4.1). */}
-        <a href="#main-content" className="skip-link">
-          Skip to content
-        </a>
+        {/* StorefrontShell decides whether this route gets the storefront chrome
+            (nav, footer, intro film, audio dock) or is rendered bare, as /admin
+            must be. The decision is made client-side with usePathname(): reading
+            request headers here instead would opt the whole app into dynamic
+            rendering and destroy static generation for every storefront route.
 
-        {/* CSS atmosphere backdrop — fixed behind every page (incl. home) */}
-        <AtmosphereBackground />
-        <ScrollProgress />
-        <CustomCursor />
-
-        <SmoothScrollProvider>
-          <AnnouncementBar />
-          <Navbar />
-          <MobileMenu />
-
-          {/* tabIndex={-1} so the skip link can move focus here, not just scroll. */}
-          <main id="main-content" tabIndex={-1} className="relative z-10 focus:outline-none">
-            {children}
-          </main>
-
-          <Footer />
-        </SmoothScrollProvider>
-
-        {/* Overlays */}
-        <CartDrawer />
-        <FloatingActions />
-
-        {/* Non-critical chrome — code-split out of the initial hydration bundle
-            (audio dock + on-demand overlays). */}
-        <DeferredWidgets />
-
-        {/* Cinematic entry — sits above everything, once per session */}
-        <CinematicIntro />
+            AtmosphereBackground is a Server Component, so it is rendered here
+            and passed down — a client component cannot import one. */}
+        <StorefrontShell backdrop={<AtmosphereBackground />}>
+          {children}
+        </StorefrontShell>
       </body>
     </html>
   );

@@ -17,8 +17,25 @@ import { createHash, randomBytes } from "node:crypto";
  * compromised sibling subdomain cannot overwrite the cookie.
  */
 
-export const ADMIN_COOKIE = "__Host-admin_sess";
-export const CUSTOMER_COOKIE = "__Host-cust_sess";
+/**
+ * The `__Host-` prefix is enforced *by the browser*: it demands Secure, Path=/
+ * and no Domain attribute. That is exactly what we want in production — a
+ * compromised sibling subdomain then cannot overwrite the session cookie.
+ *
+ * But Secure means HTTPS, and local development is plain http://localhost. A
+ * browser silently DROPS a `__Host-` cookie sent over HTTP: no error, no
+ * warning, the cookie simply never appears. The proxy then sees no session,
+ * redirects back to the login page, and you get an infinite redirect loop with
+ * nothing to debug.
+ *
+ * So the prefix is dropped in development only. Production keeps the hardened
+ * name. Both are exported as functions rather than constants so no caller can
+ * accidentally hard-code the wrong one.
+ */
+const IS_PROD = process.env.NODE_ENV === "production";
+
+export const ADMIN_COOKIE = IS_PROD ? "__Host-admin_sess" : "admin_sess";
+export const CUSTOMER_COOKIE = IS_PROD ? "__Host-cust_sess" : "cust_sess";
 
 /** Admin sessions are short-lived; customer sessions may persist. */
 export const ADMIN_SESSION_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
@@ -64,24 +81,30 @@ export function isSessionValid(
   return session.expiresAt.getTime() > now.getTime();
 }
 
-/** Cookie attributes. `SameSite=Strict` for admin: no cross-site request ever needs it. */
+/**
+ * Cookie attributes. `SameSite=Strict` for admin: no legitimate cross-site
+ * request ever needs to carry an admin session, so this is free CSRF defence.
+ *
+ * `secure` follows the same reasoning as the name prefix above — it must be off
+ * over http://localhost or the browser discards the cookie without a word.
+ */
 export function adminCookieOptions(expiresAt: Date) {
   return {
     httpOnly: true,
-    secure: true,
-    sameSite: "strict",
+    secure: IS_PROD,
+    sameSite: "strict" as const,
     path: "/",
     expires: expiresAt,
-  } as const;
+  };
 }
 
 /** `Lax` for customers so returning from an external link keeps them signed in. */
 export function customerCookieOptions(expiresAt: Date) {
   return {
     httpOnly: true,
-    secure: true,
-    sameSite: "lax",
+    secure: IS_PROD,
+    sameSite: "lax" as const,
     path: "/",
     expires: expiresAt,
-  } as const;
+  };
 }

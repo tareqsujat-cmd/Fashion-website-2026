@@ -19,8 +19,16 @@ import type { NextRequest } from "next/server";
  * ────────────────────────────────────────────────────────────────────────────
  */
 
-const ADMIN_COOKIE = "__Host-admin_sess";
-const CUSTOMER_COOKIE = "__Host-cust_sess";
+/**
+ * Must match src/server/auth/session.ts exactly. The `__Host-` prefix requires
+ * Secure, which requires HTTPS — so it is dropped on http://localhost, or the
+ * browser would silently discard the cookie and this proxy would redirect for
+ * ever. Duplicated rather than imported because the proxy may be deployed to a
+ * CDN edge, where Next's docs warn against relying on shared modules.
+ */
+const IS_PROD = process.env.NODE_ENV === "production";
+const ADMIN_COOKIE = IS_PROD ? "__Host-admin_sess" : "admin_sess";
+const CUSTOMER_COOKIE = IS_PROD ? "__Host-cust_sess" : "cust_sess";
 
 /** Paths under /admin that must remain reachable without a session. */
 const ADMIN_PUBLIC = ["/admin/login"];
