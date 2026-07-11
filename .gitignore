@@ -36,6 +36,16 @@ yarn-error.log*
 # silently swallows it and nobody ever learns which variables are required.
 !.env.example
 
+# Credential files. These belong in a password manager, never in a repository —
+# but if one is ever dropped in here by accident, git must refuse to take it.
+# Committing a secret means rotating it: git history is forever.
+*CREDENTIALS*
+*credentials*
+*.secret
+*secrets*.txt
+*.pem
+*.key
+
 # vercel
 .vercel
 
