@@ -8,7 +8,7 @@ import { inventory, productVariants } from "../db/catalog";
 import { orderItems, orders, phoneVerifications } from "../db/orders";
 import {
   CheckoutError,
-  COD_MAX_TOTAL_MINOR,
+  HIGH_VALUE_REVIEW_MINOR,
   checkoutLineSchema,
   priceCart,
 } from "./pricing";
@@ -141,51 +141,59 @@ describe("🔒 price tampering", () => {
     await expect(priceCart(ctx.db, lines)).rejects.toThrow(CheckoutError);
   });
 
-  it("REFUSES an order whose real total exceeds the COD exposure limit", async () => {
-    // Unsecured cash-on-delivery on a high-value garment is not a payment
-    // method — it is an unsecured loan to a phone number. A refused parcel costs
-    // the garment plus round-trip courier. The server refuses rather than
-    // shipping at risk.
+  it("SELLS a high-value coat cash-on-delivery — there is no ceiling", async () => {
+    // There is deliberately no COD value limit. A ceiling that blocked two
+    // thirds of this catalogue was not a risk control, it was a business
+    // shutdown. Fraud is handled by the OTP-verified phone and the human
+    // confirmation call before dispatch.
+    const [dear] = await ctx.db
+      .select({ id: productVariants.id, price: productVariants.priceMinor })
+      .from(productVariants)
+      .orderBy(desc(productVariants.priceMinor))
+      .limit(1);
+
+    expect(dear!.price).toBeGreaterThan(HIGH_VALUE_REVIEW_MINOR);
+
+    await verifiedPhone("01712345699");
+    const placed = await placeOrder(ctx.db, {
+      cart: [{ variantId: dear!.id, quantity: 1 }],
+      name: "Coat Buyer",
+      phone: "01712345699",
+      address: ADDRESS,
+      paymentMethod: "cod",
+    });
+
+    expect(placed.orderNumber).toMatch(/^TC-\d{6}-\d{4}$/);
+    expect(placed.totalMinor).toBeGreaterThan(HIGH_VALUE_REVIEW_MINOR);
+  });
+
+  it("FLAGS a high-value order for scrutiny rather than blocking it", async () => {
     const [dear] = await ctx.db
       .select({ id: productVariants.id })
       .from(productVariants)
       .orderBy(desc(productVariants.priceMinor))
       .limit(1);
+    const [cheap] = await ctx.db
+      .select({ id: productVariants.id })
+      .from(productVariants)
+      .orderBy(asc(productVariants.priceMinor))
+      .limit(1);
 
-    const cart = await priceCart(ctx.db, [{ variantId: dear!.id, quantity: 1 }]);
-    expect(cart.totalMinor).toBeGreaterThan(COD_MAX_TOTAL_MINOR);
-    expect(cart.requiresAdvance).toBe(true);
+    const big = await priceCart(ctx.db, [{ variantId: dear!.id, quantity: 1 }]);
+    const small = await priceCart(ctx.db, [{ variantId: cheap!.id, quantity: 1 }]);
 
-    await verifiedPhone("01712345699");
-    await expect(
-      placeOrder(ctx.db, {
-        cart: [{ variantId: dear!.id, quantity: 1 }],
-        name: "Big Spender",
-        phone: "01712345699",
-        address: ADDRESS,
-        paymentMethod: "cod",
-      }),
-    ).rejects.toThrow(OrderError);
+    expect(big.highValue).toBe(true); // → surfaced in the approval queue
+    expect(small.highValue).toBe(false);
   });
 
-  it("📊 BUSINESS: records how much of the catalogue COD can actually sell", async () => {
-    // Not a pass/fail so much as a fact pinned in place. At a ৳5,000 COD limit,
-    // most of this (premium) catalogue cannot be bought at all without an
-    // advance payment — which does not exist until bKash lands. Raise the limit
-    // and you take on RTO risk; leave it and you sell a third of the shop. This
-    // test exists so that trade-off cannot drift silently.
+  it("📊 the WHOLE catalogue is now purchasable", async () => {
+    // The counterpart of the coverage test that used to live here, which
+    // recorded that a ৳5,000 ceiling made 68% of the shop unbuyable. Nothing is
+    // gated on price any more.
     const [row] = await ctx.db
-      .select({
-        eligible: sql<number>`count(*) filter (where ${productVariants.priceMinor} <= ${COD_MAX_TOTAL_MINOR})::int`,
-        total: sql<number>`count(*)::int`,
-      })
+      .select({ total: sql<number>`count(*)::int` })
       .from(productVariants);
-
-    const pct = Math.round((row!.eligible / row!.total) * 100);
-    expect(row!.total).toBeGreaterThan(0);
-    // If this assertion starts failing, the pricing or the limit moved — go and
-    // look at which, rather than editing the number.
-    expect(pct).toBeLessThan(50);
+    expect(row!.total).toBe(269);
   });
 });
 

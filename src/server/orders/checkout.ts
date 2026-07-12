@@ -3,12 +3,7 @@ import { z } from "zod";
 import type { Db } from "../auth/seed";
 import { orderEvents, orderItems, orders } from "../db/orders";
 import { writeAudit } from "../audit/log";
-import {
-  COD_MAX_TOTAL_MINOR,
-  CheckoutError,
-  checkoutCartSchema,
-  priceCart,
-} from "./pricing";
+import { CheckoutError, checkoutCartSchema, priceCart } from "./pricing";
 import type { CheckoutLine } from "./pricing";
 import { reserveStock } from "./inventory-reservation";
 import { isPhoneVerified, normalisePhone } from "./phone-otp";
@@ -21,8 +16,11 @@ import { isPhoneVerified, normalisePhone } from "./phone-otp";
  *   1. validate the payload (rejecting any client-supplied price outright)
  *   2. REPRICE from the database
  *   3. confirm the phone was OTP-verified
- *   4. refuse COD above the exposure limit
- *   5. inside ONE transaction: create the order, snapshot the items, reserve stock
+ *   4. inside ONE transaction: create the order, snapshot the items, reserve stock
+ *
+ * There is deliberately no value ceiling. Any basket may be bought
+ * cash-on-delivery, as on any normal shop. Fraud is handled by the verified
+ * phone and the human confirmation call — not by refusing to sell a coat.
  *
  * Step 5 is a transaction because a crash between "order created" and "stock
  * reserved" would sell a garment we no longer hold; and a crash the other way
@@ -63,13 +61,12 @@ export interface PlacedOrder {
   orderNumber: string;
   totalMinor: number;
   codAmountMinor: number;
+  /** Flagged for closer scrutiny on the confirmation call. Never a block. */
+  highValue: boolean;
 }
 
 export class OrderError extends Error {
-  readonly code:
-    | "phone_not_verified"
-    | "cod_limit_exceeded"
-    | "invalid_phone";
+  readonly code: "phone_not_verified" | "invalid_phone";
   constructor(code: OrderError["code"], message: string) {
     super(message);
     this.name = "OrderError";
@@ -116,13 +113,9 @@ export async function placeOrder(
     );
   }
 
-  // ── COD exposure limit. ──
-  if (cart.requiresAdvance) {
-    throw new OrderError(
-      "cod_limit_exceeded",
-      `Cash on delivery is available up to ৳${(COD_MAX_TOTAL_MINOR / 100).toLocaleString("en-US")}. For higher-value orders an advance payment is required.`,
-    );
-  }
+  // No value ceiling. Any basket may be bought cash-on-delivery, exactly as on
+  // any normal shop. Risk is handled by the verified phone and the confirmation
+  // call — not by refusing to sell the customer a coat.
 
   const orderNumber = await nextOrderNumber(db, now);
 
@@ -204,6 +197,7 @@ export async function placeOrder(
       totalMinor: cart.totalMinor,
       items: cart.lines.length,
       paymentMethod: "cod",
+      highValue: cart.highValue,
     },
     ip: meta.ip ?? null,
   });
@@ -213,6 +207,7 @@ export async function placeOrder(
     orderNumber: result.orderNumber,
     totalMinor: cart.totalMinor,
     codAmountMinor: cart.totalMinor,
+    highValue: cart.highValue,
   };
 }
 

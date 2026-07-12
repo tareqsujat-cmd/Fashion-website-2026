@@ -32,14 +32,22 @@ export const MAX_QUANTITY_PER_LINE = 10;
 export const MAX_LINES_PER_ORDER = 20;
 
 /**
- * Cash-on-delivery exposure limit.
+ * High-value threshold — a FLAG, not a block.
  *
- * Unsecured COD on a ৳15,500 suit is not a payment method, it is an unsecured
- * loan to a phone number. Above this threshold the order requires an advance
- * (bKash, Phase 3). Until that exists, such orders are refused rather than
- * quietly shipped at risk.
+ * There is deliberately no cap on what may be bought cash-on-delivery: this is a
+ * normal shop, and a ceiling that blocks two thirds of the catalogue is not a
+ * risk control, it is a business shutdown.
+ *
+ * Fraud is handled where it belongs — by the OTP-verified phone number and by
+ * the human confirmation call before dispatch. This constant simply marks an
+ * order as worth extra scrutiny in the approval queue, so a ৳15,500 order from a
+ * first-time buyer is looked at properly rather than waved through.
+ *
+ * If real RTO data later shows high-value COD is bleeding money, reintroduce a
+ * limit THEN, with evidence — not on the strength of an industry average that
+ * says nothing about this business.
  */
-export const COD_MAX_TOTAL_MINOR = 5_000 * 100; // ৳5,000
+export const HIGH_VALUE_REVIEW_MINOR = 10_000 * 100; // ৳10,000
 
 /** Recognised promo codes → rate. Server-side, so the client cannot invent one. */
 const PROMO_CODES: Record<string, number> = {
@@ -89,8 +97,8 @@ export interface PricedCart {
   shippingMinor: number;
   totalMinor: number;
   couponCode: string | null;
-  /** True when COD is not permitted for this basket (see COD_MAX_TOTAL_MINOR). */
-  requiresAdvance: boolean;
+  /** Worth a closer look on the confirmation call. Does NOT block the order. */
+  highValue: boolean;
 }
 
 export class CheckoutError extends Error {
@@ -260,6 +268,6 @@ export async function priceCart(
     shippingMinor,
     totalMinor,
     couponCode,
-    requiresAdvance: totalMinor > COD_MAX_TOTAL_MINOR,
+    highValue: totalMinor >= HIGH_VALUE_REVIEW_MINOR,
   };
 }
