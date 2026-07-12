@@ -15,6 +15,13 @@
       "when": 1783785055253,
       "tag": "0001_calm_moonstone",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1783837012025,
+      "tag": "0002_long_garia",
+      "breakpoints": true
     }
   ]
 }

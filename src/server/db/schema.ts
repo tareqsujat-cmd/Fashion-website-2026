@@ -216,3 +216,6 @@ export const auditLogs = pgTable(
    Kept in a separate file for readability; re-exported so drizzle-kit sees a
    single schema module and the client's `schema` object contains everything. */
 export * from "./catalog";
+
+/* ── Orders (Phase 2) ────────────────────────────────────────────────────── */
+export * from "./orders";
