@@ -59,11 +59,23 @@ export const useCart = create<CartState>()(
       subtotal: () => get().lines.reduce((n, l) => n + l.price * l.quantity, 0),
     }),
     {
-      // Key bumped for the BDT migration. Carts persisted under the old key hold
-      // USD prices and legacy product ids ("p-1"), which no longer resolve — a
-      // silently mispriced cart is far worse than an empty one.
-      name: "tc-cart-v2",
+      // v3: CartLine gained `variantId`. A line without one cannot be priced by
+      // checkout at all, so an old cart is not merely stale — it is unusable.
+      // v2 was the BDT migration (old carts held USD prices and dead "p-1" ids).
+      // Dropping a stale cart is far better than a silently broken checkout.
+      name: "tc-cart-v3",
       storage: createJSONStorage(() => localStorage),
+
+      /**
+       * Persist the CART, not the UI.
+       *
+       * `isOpen` was being written to localStorage along with the lines, so the
+       * drawer's open state survived a reload: add an item, close the browser,
+       * come back — and the drawer was still hanging open over the page. Worse,
+       * it covered the checkout form entirely. Only `lines` is durable state;
+       * whether a panel happens to be open is not.
+       */
+      partialize: (state) => ({ lines: state.lines }),
     },
   ),
 );

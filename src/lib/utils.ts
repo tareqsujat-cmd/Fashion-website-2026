@@ -1,3 +1,4 @@
+import type { ProductVariantLite } from "./types";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { unsplashFor } from "./unsplash";
@@ -61,4 +62,23 @@ export function slugify(value: string) {
     .replace(/[̀-ͯ]/g, "") // drop the combining marks
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
+}
+
+/**
+ * Resolve the sellable variant for a chosen size + colour.
+ *
+ * You buy a VARIANT, not a product plus some attributes. The cart must carry the
+ * id that checkout will price by, so every "add to bag" has to resolve one —
+ * and if it cannot, the item genuinely is not purchasable in that combination
+ * and the button must say so rather than adding something meaningless.
+ */
+export function findVariant(
+  product: { variants: ProductVariantLite[] },
+  size: string,
+  colorName: string,
+): ProductVariantLite | null {
+  return (
+    product.variants.find((v) => v.size === size && v.colorName === colorName) ??
+    null
+  );
 }

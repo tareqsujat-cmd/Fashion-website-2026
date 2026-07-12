@@ -15,6 +15,17 @@ export interface ProductColor {
   hex: string;
 }
 
+/** A sellable variant — the thing a customer actually buys. */
+export interface ProductVariantLite {
+  id: string;
+  sku: string;
+  size: string;
+  colorName: string;
+  /** Whole taka (major units), for display. */
+  price: number;
+  available: number;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -38,10 +49,14 @@ export interface Product {
   inStock: boolean;
   featured?: boolean;
   collection?: string;
+  /** Every sellable size × colour, each with its own id, price and stock. */
+  variants: ProductVariantLite[];
 }
 
 export interface CartLine {
   id: string; // composite key product+size+color
+  /** The sellable unit. Checkout prices by this, and by nothing else. */
+  variantId: string;
   productId: string;
   slug: string;
   name: string;

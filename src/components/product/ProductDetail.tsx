@@ -12,7 +12,7 @@ import {
 import { HiOutlineHeart, HiHeart } from "react-icons/hi2";
 import { FiMinus, FiPlus } from "react-icons/fi";
 import type { Product } from "@/lib/types";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, findVariant, formatPrice } from "@/lib/utils";
 import { useCart, useWishlist, useRecentlyViewed } from "@/store/useStore";
 import { useMounted } from "@/hooks/useMounted";
 import { REVIEWS } from "@/lib/products";
@@ -54,15 +54,25 @@ export default function ProductDetail({
       setSizeError(true);
       return;
     }
+    const chosenSize = size ?? product.sizes[0] ?? "";
+    const variant = findVariant(product, chosenSize, color);
+    if (!variant) {
+      setSizeError(true);
+      return;
+    }
+
     add(
       {
+        variantId: variant.id,
         productId: product.id,
         slug: product.slug,
         name: product.name,
         brand: product.brand,
-        image: product.images[0],
-        price: product.price,
-        size: size ?? product.sizes[0],
+        image: product.images[0] ?? "",
+        // The VARIANT's price, not the product's "from" price — an XL may
+        // legitimately cost more than the cheapest size.
+        price: variant.price,
+        size: chosenSize,
         color,
       },
       qty,

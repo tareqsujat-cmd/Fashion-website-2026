@@ -7,7 +7,7 @@ import { motion } from "motion/react";
 import { HiOutlineHeart, HiHeart } from "react-icons/hi2";
 import { FiEye, FiShoppingBag } from "react-icons/fi";
 import type { Product } from "@/lib/types";
-import { cn, formatPrice } from "@/lib/utils";
+import { cn, findVariant, formatPrice } from "@/lib/utils";
 import { useCart, useUI, useWishlist } from "@/store/useStore";
 import { useMounted } from "@/hooks/useMounted";
 import Badge from "./Badge";
@@ -36,17 +36,26 @@ function ProductCard({
     ? Math.round((1 - product.price / product.compareAtPrice) * 100)
     : 0;
 
-  const quickAdd = () =>
+  const quickAdd = () => {
+    const size = product.sizes[Math.min(1, product.sizes.length - 1)] ?? "";
+    const color = product.colors[0]?.name ?? "";
+    const variant = findVariant(product, size, color);
+    // No variant means that size/colour combination is not sellable. Adding a
+    // line the server could not price would only fail later, at checkout.
+    if (!variant) return;
+
     addToCart({
+      variantId: variant.id,
       productId: product.id,
       slug: product.slug,
       name: product.name,
       brand: product.brand,
-      image: product.images[0],
-      price: product.price,
-      size: product.sizes[Math.min(1, product.sizes.length - 1)],
-      color: product.colors[0]?.name ?? "Default",
+      image: product.images[0] ?? "",
+      price: variant.price,
+      size,
+      color,
     });
+  };
 
   if (layout === "list") {
     return (

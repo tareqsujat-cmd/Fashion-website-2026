@@ -30,6 +30,9 @@ export default async function AdminHeader({
   const me = rows[0];
 
   const items: NavItem[] = [{ href: "/admin", label: "Overview" }];
+  if (hasPermission(principal, PERMISSIONS.ORDER_READ)) {
+    items.push({ href: "/admin/orders", label: "Orders" });
+  }
   if (hasPermission(principal, PERMISSIONS.PRODUCT_READ)) {
     items.push({ href: "/admin/products", label: "Products" });
   }

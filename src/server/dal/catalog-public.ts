@@ -11,7 +11,13 @@ import {
   products,
 } from "../db/catalog";
 import { MINOR_UNITS_PER_TAKA } from "@/lib/money";
-import type { Category, Product, ProductColor, ProductTag } from "@/lib/types";
+import type {
+  Category,
+  Product,
+  ProductColor,
+  ProductTag,
+  ProductVariantLite,
+} from "@/lib/types";
 
 /**
  * PUBLIC catalogue reads. No authentication, no permission check — this is the
@@ -58,6 +64,20 @@ const productSelect = {
   colors: sql<
     string[]
   >`coalesce(array_agg(distinct ${productVariants.colorName} || '|' || ${productVariants.colorHex}), '{}')`,
+  /**
+   * Every sellable variant, packed into one aggregate so the whole catalogue is
+   * still a single query. The storefront needs variant IDENTITY: you buy a
+   * variant, not a product plus some attributes, and the cart must carry the id
+   * that checkout will price by.
+   */
+  variantRows: sql<string[]>`coalesce(array_agg(distinct
+    ${productVariants.id} || '~' ||
+    ${productVariants.sku} || '~' ||
+    ${productVariants.size} || '~' ||
+    ${productVariants.colorName} || '~' ||
+    ${productVariants.priceMinor}::text || '~' ||
+    greatest(coalesce(${inventory.onHand}, 0) - coalesce(${inventory.reserved}, 0), 0)::text
+  ), '{}')`,
 } as const;
 
 type RawRow = {
@@ -79,6 +99,7 @@ type RawRow = {
   available: number;
   sizes: string[];
   colors: string[];
+  variantRows: string[];
 };
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL", "One Size"];
@@ -96,6 +117,23 @@ function sortSizes(sizes: string[]): string[] {
     if (!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
     return a.localeCompare(b);
   });
+}
+
+function parseVariants(rows: string[]): ProductVariantLite[] {
+  return rows
+    .filter(Boolean)
+    .map((r) => {
+      const [id, sku, size, colorName, priceMinor, available] = r.split("~");
+      return {
+        id: id ?? "",
+        sku: sku ?? "",
+        size: size ?? "",
+        colorName: colorName ?? "",
+        price: Number(priceMinor ?? 0) / MINOR_UNITS_PER_TAKA,
+        available: Number(available ?? 0),
+      };
+    })
+    .sort((a, b) => a.sku.localeCompare(b.sku));
 }
 
 function toProduct(row: RawRow, images: string[], tags: ProductTag[]): Product {
@@ -134,6 +172,7 @@ function toProduct(row: RawRow, images: string[], tags: ProductTag[]): Product {
     inStock: row.available > 0,
     ...(row.featured === 1 ? { featured: true } : {}),
     ...(row.collection ? { collection: row.collection } : {}),
+    variants: parseVariants(row.variantRows),
   };
 }
 

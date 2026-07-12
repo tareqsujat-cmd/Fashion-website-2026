@@ -12,7 +12,14 @@ import { formatPrice } from "@/lib/utils";
 import TextReveal from "@/components/ui/TextReveal";
 import Button from "@/components/ui/Button";
 
-const FREE_SHIP = 500;
+/**
+ * PREVIEW ONLY. These mirror the server's rules (see server/orders/pricing.ts)
+ * so the bag does not show a total that checkout then contradicts — but they are
+ * not authoritative. Every figure is recomputed server-side at checkout, and
+ * again when the order is written. The browser never decides a price.
+ */
+const FREE_SHIP = 5000; // ৳5,000, matching FREE_DELIVERY_THRESHOLD_MINOR
+const DELIVERY_FEE = 80; // ৳80, matching DELIVERY_FEE_MINOR
 
 /**
  * Recognised promotional codes → discount rate.
@@ -52,7 +59,7 @@ export default function CartView() {
   const rate = appliedCode ? PROMO_CODES[appliedCode] : 0;
   const subtotal = lines.reduce((n, l) => n + l.price * l.quantity, 0);
   const discount = Math.round(subtotal * rate);
-  const shipping = subtotal >= FREE_SHIP || subtotal === 0 ? 0 : 25;
+  const shipping = subtotal >= FREE_SHIP || subtotal === 0 ? 0 : DELIVERY_FEE;
   const total = subtotal - discount + shipping;
 
   if (mounted && lines.length === 0) {
@@ -225,9 +232,14 @@ export default function CartView() {
               </div>
             </dl>
 
-            <button className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-cream py-4 font-sans-luxe text-xs uppercase tracking-wide-luxe text-noir transition-colors hover:bg-gold">
+            {/* Was a <button> with no handler — a dead end. It now goes to the
+                real checkout, where the server reprices everything. */}
+            <Link
+              href="/checkout"
+              className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-cream py-4 font-sans-luxe text-xs uppercase tracking-wide-luxe text-noir transition-colors hover:bg-gold"
+            >
               <FiLock size={14} /> Secure checkout
-            </button>
+            </Link>
             <p className="mt-4 text-center text-[11px] text-ash">
               Taxes calculated at checkout. We accept all major cards & Apple Pay.
             </p>

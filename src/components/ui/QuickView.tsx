@@ -6,7 +6,7 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { HiXMark } from "react-icons/hi2";
 import { useCart, useUI } from "@/store/useStore";
-import { formatPrice, cn } from "@/lib/utils";
+import { cn, findVariant, formatPrice } from "@/lib/utils";
 import Stars from "./Stars";
 
 export default function QuickView() {
@@ -150,8 +150,16 @@ export default function QuickView() {
               <div className="mt-auto flex flex-col gap-3 pt-2">
                 <button
                   onClick={() => {
-                    add({
-                      productId: product.id,
+                    const chosenSize = size ?? product.sizes[0] ?? "";
+                      const chosenColor = color ?? product.colors[0]?.name ?? "";
+                      const variant = findVariant(product, chosenSize, chosenColor);
+                      // Not a sellable combination — never add a line the server
+                      // could not price.
+                      if (!variant) return;
+
+                      add({
+                        variantId: variant.id,
+                        productId: product.id,
                       slug: product.slug,
                       name: product.name,
                       brand: product.brand,

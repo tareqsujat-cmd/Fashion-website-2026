@@ -185,6 +185,10 @@ export const PRODUCTS: Product[] = SEEDS.map((s, i) => {
     rating: s.rating ?? 4.7,
     reviewCount: s.reviewCount ?? 60,
     inStock: true,
+    // Empty: this file is now only the SEED source for the database. The
+    // storefront reads variants from Postgres via the public DAL, where they
+    // have real ids. Nothing renders from this array any more.
+    variants: [],
     featured: s.featured,
     collection: s.collection,
   };
