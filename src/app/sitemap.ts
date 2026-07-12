@@ -1,9 +1,12 @@
 import type { MetadataRoute } from "next";
-import { PRODUCTS } from "@/lib/products";
+import { getAllProductSlugs } from "@/server/dal/catalog-public";
 import { SITE } from "@/lib/constants";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+/** Product URLs now come from the database, so a product added in the admin
+ *  appears in the sitemap on the next build/revalidate. */
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
+
   // Public, indexable routes only — /cart and /wishlist are disallowed in
   // robots.ts (session-specific, no SEO value) so they're omitted here.
   const routes = ["", "/shop", "/lookbook", "/about", "/contact", "/faq"].map(
@@ -15,8 +18,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     }),
   );
 
-  const products = PRODUCTS.map((p) => ({
-    url: `${SITE.url}/product/${p.slug}`,
+  const slugs = await getAllProductSlugs();
+  const products = slugs.map((slug) => ({
+    url: `${SITE.url}/product/${slug}`,
     lastModified: now,
     changeFrequency: "weekly" as const,
     priority: 0.6,

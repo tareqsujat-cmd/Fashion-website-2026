@@ -5,7 +5,7 @@ import { RevealGroup, RevealItem } from "@/components/ui/Reveal";
 const STATS = [
   { to: 1962, label: "House Founded", prefix: "", suffix: "", decimals: 0 },
   { to: 150, label: "Artisan Pieces", suffix: "+", decimals: 0 },
-  { to: 40, label: "Countries Served", suffix: "", decimals: 0 },
+  { to: 64, label: "Districts Served", suffix: "", decimals: 0 },
   { to: 4.9, label: "Average Rating", suffix: "★", decimals: 1 },
 ];
 

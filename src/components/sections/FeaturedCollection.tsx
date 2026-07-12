@@ -1,10 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { Product } from "@/lib/types";
 import Section from "@/components/ui/Section";
 import SectionHeader from "@/components/ui/SectionHeader";
 import Reveal from "@/components/ui/Reveal";
 import ProductCard from "@/components/ui/ProductCard";
-import { getFeatured } from "@/lib/products";
 import { img, cn } from "@/lib/utils";
 
 /**
@@ -14,8 +14,8 @@ import { img, cn } from "@/lib/utils";
  * index numbering — deliberately not a uniform grid. Every card keeps its full
  * interaction set (hover image swap, quick view, wishlist, add to bag).
  */
-export default function FeaturedCollection() {
-  const featured = getFeatured(4);
+/** Data arrives as a prop from the homepage — see the note in BestSellers. */
+export default function FeaturedCollection({ featured }: { featured: Product[] }) {
 
   return (
     <Section id="featured">

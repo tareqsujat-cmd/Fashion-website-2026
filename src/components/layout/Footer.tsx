@@ -31,7 +31,7 @@ export default function Footer() {
       {/* Marquee */}
       <div className="border-b border-white/8 py-8">
         <Marquee
-          items={["Crafted in Europe", "Worldwide Shipping", "Ethically Sourced", "Made to Last", "Quiet Luxury"]}
+          items={["Crafted in Dhaka", "Nationwide Delivery", "Ethically Sourced", "Made to Last", "Quiet Luxury"]}
         />
       </div>
 

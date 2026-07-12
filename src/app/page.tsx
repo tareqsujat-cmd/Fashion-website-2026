@@ -13,11 +13,24 @@ import InstagramGallery from "@/components/sections/InstagramGallery";
 import NewsletterCTA from "@/components/sections/NewsletterCTA";
 import RecentlyViewed from "@/components/sections/RecentlyViewed";
 import LiquidCouture from "@/components/backgrounds/LiquidCouture";
-import { getByTag } from "@/lib/products";
+import {
+  getAllProducts,
+  getByTag,
+  getFeatured,
+} from "@/server/dal/catalog-public";
 
-export default function Home() {
-  const newArrivals = getByTag("New");
-  const trending = getByTag("Trending");
+/** Hourly ISR: an admin price change reaches the homepage without a redeploy. */
+export const revalidate = 3600;
+
+export default async function Home() {
+  const [newArrivals, trending, bestSellers, featured, allProducts] =
+    await Promise.all([
+      getByTag("New"),
+      getByTag("Trending"),
+      getByTag("Bestseller", 4),
+      getFeatured(4),
+      getAllProducts(),
+    ]);
 
   return (
     <>
@@ -26,7 +39,7 @@ export default function Home() {
       <LiquidCouture />
       <Hero />
       <Brands />
-      <FeaturedCollection />
+      <FeaturedCollection featured={featured} />
       <ProductRail
         id="new-arrivals"
         eyebrow="Just Landed"
@@ -46,11 +59,11 @@ export default function Home() {
       />
       <EditorialBanner />
       <BrandStory />
-      <BestSellers />
+      <BestSellers products={bestSellers} />
       <LookbookTeaser />
       <Stats />
       <Reviews />
-      <RecentlyViewed />
+      <RecentlyViewed catalogue={allProducts} />
       <InstagramGallery />
       <NewsletterCTA />
     </>

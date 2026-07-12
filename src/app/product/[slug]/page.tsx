@@ -1,13 +1,26 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PRODUCTS, getProductBySlug, getRelated } from "@/lib/products";
+import {
+  getAllProductSlugs,
+  getProductBySlug,
+  getRelated,
+} from "@/server/dal/catalog-public";
 import { SITE } from "@/lib/constants";
 import { formatPrice } from "@/lib/utils";
 import ProductDetail from "@/components/product/ProductDetail";
 
-export function generateStaticParams() {
-  return PRODUCTS.map((p) => ({ slug: p.slug }));
+/**
+ * Slugs come from Postgres at build time, so a product added in the admin gets
+ * its own prerendered page on the next build. This keeps every product page
+ * STATIC (SSG) — the data source changed, the rendering mode did not.
+ */
+export async function generateStaticParams() {
+  const slugs = await getAllProductSlugs();
+  return slugs.map((slug) => ({ slug }));
 }
+
+/** Hourly ISR, so an admin price change reaches the shop without a redeploy. */
+export const revalidate = 3600;
 
 export async function generateMetadata({
   params,
@@ -15,7 +28,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getProductBySlug(slug);
   if (!product) return { title: "Product not found" };
 
   return {
@@ -36,10 +49,10 @@ export default async function ProductPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const product = getProductBySlug(slug);
+  const product = await getProductBySlug(slug);
   if (!product) notFound();
 
-  const related = getRelated(product, 4);
+  const related = await getRelated(product, 4);
 
   // JSON-LD structured data
   const jsonLd = {

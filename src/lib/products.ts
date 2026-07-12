@@ -175,7 +175,7 @@ export const PRODUCTS: Product[] = SEEDS.map((s, i) => {
     materials: DETAILS[s.category][0]!,
     care: "Handle with care. Professional cleaning recommended to preserve the integrity of natural fibres.",
     shipping:
-      "Complimentary express shipping worldwide on orders over $500. Delivered in signature Tareq and Co packaging within 2–4 business days.",
+      "Complimentary delivery across Bangladesh on orders over ৳5,000. Dispatched within 24 hours and delivered in signature Tareq and Co packaging within 2–4 business days. Cash on delivery available.",
     images: Array.from({ length: imgCount }, (_, k) =>
       img(`${slug}-${k}`, 900, 1200),
     ),
@@ -285,7 +285,7 @@ export const REVIEWS: Review[] = [
 
 export const FAQS = [
   { q: "How should I choose my size?", a: "Each product page includes a detailed size guide with garment measurements. Our pieces are designed with a considered, contemporary fit — when between sizes, we recommend sizing down for tailoring and up for outerwear. Our client advisors are available for personalised guidance." },
-  { q: "What is your shipping policy?", a: "We offer complimentary worldwide express shipping on all orders over $500. Standard orders are dispatched within 24 hours and typically arrive within 2–4 business days, presented in signature Tareq and Co packaging." },
+  { q: "What is your shipping policy?", a: "We deliver across Bangladesh, with complimentary delivery on orders over ৳5,000. Orders are dispatched within 24 hours and typically arrive within 2–4 business days, presented in signature Tareq and Co packaging. Cash on delivery is available." },
   { q: "Can I return or exchange an item?", a: "Yes. We offer complimentary returns within 30 days of delivery. Items must be unworn, with original tags and packaging intact. Made-to-order and final-sale pieces are exempt." },
   { q: "How do I care for my garments?", a: "Each piece arrives with bespoke care instructions. As a rule, we recommend professional cleaning for tailoring and outerwear, and gentle hand-washing for knitwear to preserve the integrity of natural fibres." },
   { q: "Are your materials ethically sourced?", a: "Absolutely. We partner exclusively with certified mills and family-run workshops. Our wool is mulesing-free, our cashmere is traceable, and our leather is vegetable-tanned. Sustainability is woven into every decision." },

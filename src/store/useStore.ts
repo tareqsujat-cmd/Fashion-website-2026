@@ -58,7 +58,13 @@ export const useCart = create<CartState>()(
       count: () => get().lines.reduce((n, l) => n + l.quantity, 0),
       subtotal: () => get().lines.reduce((n, l) => n + l.price * l.quantity, 0),
     }),
-    { name: "mn-cart", storage: createJSONStorage(() => localStorage) },
+    {
+      // Key bumped for the BDT migration. Carts persisted under the old key hold
+      // USD prices and legacy product ids ("p-1"), which no longer resolve — a
+      // silently mispriced cart is far worse than an empty one.
+      name: "tc-cart-v2",
+      storage: createJSONStorage(() => localStorage),
+    },
   ),
 );
 
@@ -85,7 +91,7 @@ export const useWishlist = create<WishlistState>()(
       has: (id) => get().ids.includes(id),
       clear: () => set({ ids: [] }),
     }),
-    { name: "mn-wishlist", storage: createJSONStorage(() => localStorage) },
+    { name: "tc-wishlist-v2", storage: createJSONStorage(() => localStorage) },
   ),
 );
 
@@ -106,7 +112,7 @@ export const useRecentlyViewed = create<RecentState>()(
           ids: [id, ...state.ids.filter((x) => x !== id)].slice(0, 8),
         })),
     }),
-    { name: "mn-recent", storage: createJSONStorage(() => localStorage) },
+    { name: "tc-recent-v2", storage: createJSONStorage(() => localStorage) },
   ),
 );
 

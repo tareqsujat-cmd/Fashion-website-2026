@@ -4,11 +4,11 @@ import { useMemo, useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { FiGrid, FiList, FiSliders, FiX, FiSearch } from "react-icons/fi";
-import { PRODUCTS, CATEGORIES, ALL_TAGS, PRICE_BOUNDS } from "@/lib/products";
-import type { Category, ProductTag } from "@/lib/types";
+import type { Category, Product, ProductTag } from "@/lib/types";
 import ProductCard from "@/components/ui/ProductCard";
 import TextReveal from "@/components/ui/TextReveal";
 import FilterPanel from "./FilterPanel";
+import type { Facets } from "./FilterPanel";
 import { cn } from "@/lib/utils";
 
 export type SortKey =
@@ -29,20 +29,38 @@ export interface Filters {
   query: string;
 }
 
-const emptyFilters = (): Filters => ({
+const emptyFilters = (maxPrice: number): Filters => ({
   categories: [],
   tags: [],
   sizes: [],
   brands: [],
   colors: [],
-  maxPrice: PRICE_BOUNDS.max,
+  maxPrice,
   inStockOnly: false,
   query: "",
 });
 
-export default function ShopClient() {
+/**
+ * The catalogue arrives as props from the server page, which reads Postgres.
+ * A client component cannot query a database — that is the whole constraint
+ * this refactor exists to satisfy. It also means `inStock` here is now derived
+ * from real variant stock rather than a hardcoded boolean.
+ */
+interface Props {
+  products: Product[];
+  facets: Facets;
+}
+
+export default function ShopClient({ products, facets }: Props) {
+  const PRODUCTS = products;
+  const CATEGORIES = facets.categories;
+  const ALL_TAGS = facets.tags;
+  const PRICE_BOUNDS = facets.priceBounds;
+
   const params = useSearchParams();
-  const [filters, setFilters] = useState<Filters>(emptyFilters);
+  const [filters, setFilters] = useState<Filters>(() =>
+    emptyFilters(PRICE_BOUNDS.max),
+  );
   const [sort, setSort] = useState<SortKey>("featured");
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -54,12 +72,12 @@ export default function ShopClient() {
     // Sync filter state from the URL query (external source of truth).
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setFilters((f) => ({
-      ...emptyFilters(),
+      ...emptyFilters(PRICE_BOUNDS.max),
       ...f,
       categories: category && CATEGORIES.includes(category) ? [category] : [],
       tags: tag && ALL_TAGS.includes(tag) ? [tag] : [],
     }));
-  }, [params]);
+  }, [params, PRICE_BOUNDS.max, CATEGORIES, ALL_TAGS]);
 
   const filtered = useMemo(() => {
     const list = PRODUCTS.filter((p) => {
@@ -105,7 +123,7 @@ export default function ShopClient() {
           (a, b) => Number(!!b.featured) - Number(!!a.featured),
         );
     }
-  }, [filters, sort]);
+  }, [filters, sort, PRODUCTS]);
 
   const activeCount =
     filters.categories.length +
@@ -139,9 +157,10 @@ export default function ShopClient() {
         <aside className="hidden w-64 shrink-0 lg:block">
           <div className="sticky top-28">
             <FilterPanel
+              facets={facets}
               filters={filters}
               setFilters={setFilters}
-              onClear={() => setFilters(emptyFilters())}
+              onClear={() => setFilters(emptyFilters(PRICE_BOUNDS.max))}
               activeCount={activeCount}
             />
           </div>
@@ -242,7 +261,7 @@ export default function ShopClient() {
                 Try adjusting your filters to discover more of the collection.
               </p>
               <button
-                onClick={() => setFilters(emptyFilters())}
+                onClick={() => setFilters(emptyFilters(PRICE_BOUNDS.max))}
                 className="mt-2 rounded-full bg-cream px-6 py-3 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-noir hover:bg-gold"
               >
                 Clear filters
@@ -307,9 +326,10 @@ export default function ShopClient() {
                 </button>
               </div>
               <FilterPanel
+                facets={facets}
                 filters={filters}
                 setFilters={setFilters}
-                onClear={() => setFilters(emptyFilters())}
+                onClear={() => setFilters(emptyFilters(PRICE_BOUNDS.max))}
                 activeCount={activeCount}
               />
               <button

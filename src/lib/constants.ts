@@ -14,7 +14,7 @@ export const SITE = {
 };
 
 export const ANNOUNCEMENTS = [
-  "Complimentary worldwide express shipping on orders over $500",
+  "Complimentary delivery across Bangladesh on orders over ৳5,000",
   "The Autumn/Winter Atelier Collection has arrived",
   "Members receive early access to limited drops — join the House",
   "Hand-finished. Ethically sourced. Made to last a lifetime.",

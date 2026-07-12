@@ -3,22 +3,31 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { HiChevronDown } from "react-icons/hi2";
-import {
-  CATEGORIES,
-  ALL_TAGS,
-  ALL_BRANDS,
-  ALL_COLORS,
-  ALL_SIZES,
-  PRICE_BOUNDS,
-} from "@/lib/products";
 import type { Filters } from "./ShopClient";
+import type { Category, ProductColor, ProductTag } from "@/lib/types";
 import { cn, formatPrice } from "@/lib/utils";
+
+/**
+ * Facets arrive as props. A client component cannot query Postgres, so the
+ * server page derives these from the live catalogue and passes them down —
+ * which also means the filters now reflect what is actually in stock, rather
+ * than a hardcoded list that could drift from reality.
+ */
+export interface Facets {
+  categories: Category[];
+  tags: ProductTag[];
+  brands: string[];
+  colors: ProductColor[];
+  sizes: string[];
+  priceBounds: { min: number; max: number };
+}
 
 interface Props {
   filters: Filters;
   setFilters: Dispatch<SetStateAction<Filters>>;
   onClear: () => void;
   activeCount: number;
+  facets: Facets;
 }
 
 export default function FilterPanel({
@@ -26,7 +35,16 @@ export default function FilterPanel({
   setFilters,
   onClear,
   activeCount,
+  facets,
 }: Props) {
+  const {
+    categories: CATEGORIES,
+    tags: ALL_TAGS,
+    brands: ALL_BRANDS,
+    colors: ALL_COLORS,
+    sizes: ALL_SIZES,
+    priceBounds: PRICE_BOUNDS,
+  } = facets;
   const toggle = <K extends keyof Filters>(key: K, value: string) =>
     setFilters((f) => {
       const arr = f[key] as string[];

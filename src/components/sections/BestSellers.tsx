@@ -1,10 +1,19 @@
+import type { Product } from "@/lib/types";
 import Section from "@/components/ui/Section";
 import SectionHeader from "@/components/ui/SectionHeader";
 import ProductCard from "@/components/ui/ProductCard";
-import { getByTag } from "@/lib/products";
 
-export default function BestSellers() {
-  const products = getByTag("Bestseller", 4);
+/**
+ * Data arrives as a prop from the homepage.
+ *
+ * This component could technically query the database itself (it is a Server
+ * Component), but the lint guard bans src/components/** from importing
+ * src/server/** — and rightly so: it cannot tell a server component from a
+ * client one by path alone, and the cost of that rule being wrong once is a
+ * database credential in the browser bundle. Fetching in the page and passing
+ * down is both safer and the clearer data flow.
+ */
+export default function BestSellers({ products }: { products: Product[] }) {
 
   return (
     <Section id="bestsellers" className="cv-auto">

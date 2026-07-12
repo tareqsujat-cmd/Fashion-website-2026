@@ -8,7 +8,19 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /** Format a number as a luxury price string. */
-export function formatPrice(value: number, currency = "USD") {
+/**
+ * Format a price in major units (whole taka) for display.
+ *
+ * The ৳ symbol is prepended by hand rather than using Intl's `style: "currency"`,
+ * because `Intl.NumberFormat(locale, { currency: "BDT" })` renders **"BDT 10,700"**
+ * in every English locale — not "৳10,700". (The `bn-BD` locale does produce ৳,
+ * but in Bengali numerals: "১০,৭০০৳".) Neither is what a luxury English-language
+ * storefront should show, so the symbol is ours to place.
+ */
+export function formatPrice(value: number, currency = "BDT") {
+  if (currency === "BDT") {
+    return `৳${value.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  }
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency,

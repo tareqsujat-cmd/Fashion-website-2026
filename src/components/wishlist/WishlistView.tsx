@@ -1,14 +1,16 @@
 "use client";
 
 import { FiHeart } from "react-icons/fi";
-import { PRODUCTS } from "@/lib/products";
 import { useWishlist } from "@/store/useStore";
+import type { Product } from "@/lib/types";
 import { useMounted } from "@/hooks/useMounted";
 import ProductCard from "@/components/ui/ProductCard";
 import TextReveal from "@/components/ui/TextReveal";
 import Button from "@/components/ui/Button";
 
-export default function WishlistView() {
+/** Catalogue passed from the wishlist page (a Server Component). */
+export default function WishlistView({ catalogue }: { catalogue: Product[] }) {
+  const PRODUCTS = catalogue;
   const mounted = useMounted();
   const ids = useWishlist((s) => s.ids);
   const clear = useWishlist((s) => s.clear);

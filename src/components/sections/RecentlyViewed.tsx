@@ -3,12 +3,17 @@
 import Section from "@/components/ui/Section";
 import SectionHeader from "@/components/ui/SectionHeader";
 import ProductCarousel from "@/components/ui/ProductCarousel";
-import { PRODUCTS } from "@/lib/products";
 import { useRecentlyViewed } from "@/store/useStore";
+import type { Product } from "@/lib/types";
 import { useMounted } from "@/hooks/useMounted";
 
-/** Personalised rail driven by the persisted recently-viewed store. */
-export default function RecentlyViewed() {
+/**
+ * The catalogue arrives as a prop from the homepage (a Server Component), since
+ * a client component cannot query Postgres. Ids come from localStorage, so an
+ * id that no longer exists simply drops out of the list rather than crashing.
+ */
+export default function RecentlyViewed({ catalogue }: { catalogue: Product[] }) {
+  const PRODUCTS = catalogue;
   const mounted = useMounted();
   const ids = useRecentlyViewed((s) => s.ids);
 

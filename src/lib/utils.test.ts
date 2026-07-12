@@ -9,39 +9,46 @@ import { cn, formatPrice, formatTime, img, slugify } from "./utils";
  */
 
 describe("formatPrice", () => {
-  it("renders USD with no fractional digits (current storefront behaviour)", () => {
-    expect(formatPrice(890)).toBe("$890");
-    expect(formatPrice(1290)).toBe("$1,290");
+  it("renders BDT with the taka symbol and no fractional digits", () => {
+    // The default currency is now BDT: the storefront sells Bangladesh-only.
+    expect(formatPrice(10700)).toBe("৳10,700");
+    expect(formatPrice(1900)).toBe("৳1,900");
   });
 
-  it("rounds rather than truncates, because maximumFractionDigits is 0", () => {
-    expect(formatPrice(890.6)).toBe("$891");
+  it("prepends ৳ by hand, because Intl will not", () => {
+    // Intl.NumberFormat(locale, { style: "currency", currency: "BDT" }) emits
+    // "BDT 10,700" in every English locale — never "৳10,700". (bn-BD does emit
+    // ৳, but in Bengali numerals: "১০,৭০০৳".) Neither is right for this brand,
+    // so the symbol is placed manually. An earlier version of this test file
+    // predicted exactly this, and it was correct.
+    const intl = new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "BDT",
+      maximumFractionDigits: 0,
+    }).format(10700);
+
+    // Note: Intl separates the code from the number with a NON-BREAKING space
+    // (U+00A0), not U+0020 — so `toBe("BDT 10,700")` typed with a normal space
+    // fails against a string that looks identical in a diff. Assert the
+    // properties that actually matter rather than the exact bytes.
+    expect(intl).toContain("BDT");
+    expect(intl).not.toContain("৳");
+
+    expect(formatPrice(10700)).toContain("৳");
+    expect(formatPrice(10700)).not.toContain("BDT");
   });
 
-  it("honours an explicit currency", () => {
-    // Guards the Phase 1 BDT migration. The symbol Intl emits for BDT under the
-    // en-US locale is the ISO code, not ৳ — worth knowing before we switch.
-    expect(formatPrice(5000, "BDT")).toContain("5,000");
+  it("rounds rather than truncates", () => {
+    expect(formatPrice(890.6)).toBe("৳891");
+  });
+
+  it("still honours an explicit non-BDT currency", () => {
+    expect(formatPrice(890, "USD")).toBe("$890");
   });
 
   it("handles zero and negatives without throwing", () => {
-    expect(formatPrice(0)).toBe("$0");
+    expect(formatPrice(0)).toBe("৳0");
     expect(formatPrice(-50)).toContain("50");
-  });
-});
-
-describe("formatTime", () => {
-  it("formats seconds as m:ss with a zero-padded seconds field", () => {
-    expect(formatTime(0)).toBe("0:00");
-    expect(formatTime(9)).toBe("0:09");
-    expect(formatTime(65)).toBe("1:05");
-    expect(formatTime(3599)).toBe("59:59");
-  });
-
-  it("degrades safely on invalid input rather than rendering NaN", () => {
-    expect(formatTime(Number.NaN)).toBe("0:00");
-    expect(formatTime(Number.POSITIVE_INFINITY)).toBe("0:00");
-    expect(formatTime(-1)).toBe("0:00");
   });
 });
 
@@ -86,5 +93,20 @@ describe("img", () => {
 
   it("varies by seed", () => {
     expect(img("a")).not.toBe(img("b"));
+  });
+});
+
+describe("formatTime", () => {
+  it("formats seconds as m:ss (used by the audio dock)", () => {
+    expect(formatTime(0)).toBe("0:00");
+    expect(formatTime(9)).toBe("0:09");
+    expect(formatTime(75)).toBe("1:15");
+    expect(formatTime(3599)).toBe("59:59");
+  });
+
+  it("does not throw on NaN, Infinity or negatives", () => {
+    expect(formatTime(NaN)).toBe("0:00");
+    expect(formatTime(Infinity)).toBe("0:00");
+    expect(formatTime(-5)).toBe("0:00");
   });
 });
