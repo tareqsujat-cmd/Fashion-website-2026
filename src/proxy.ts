@@ -60,7 +60,10 @@ export function proxy(request: NextRequest) {
 
   /* ── Customer account area ── */
   if (pathname.startsWith("/account")) {
-    if (!request.cookies.has(CUSTOMER_COOKIE)) {
+    // The login page itself must stay reachable without a session — otherwise the
+    // redirect-to-login loops forever on the very page it points at.
+    const isLogin = pathname === "/account/login" || pathname.startsWith("/account/login/");
+    if (!isLogin && !request.cookies.has(CUSTOMER_COOKIE)) {
       const url = new URL("/account/login", request.url);
       url.searchParams.set("next", pathname);
       return NextResponse.redirect(url);

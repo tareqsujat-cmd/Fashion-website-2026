@@ -22,6 +22,34 @@
       "when": 1783837012025,
       "tag": "0002_long_garia",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1783867994688,
+      "tag": "0003_cultured_shiver_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1783868900258,
+      "tag": "0004_chief_lilandra",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1783872494464,
+      "tag": "0005_slimy_slayback",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1783940437731,
+      "tag": "0006_flimsy_cyclops",
+      "breakpoints": true
     }
   ]
 }

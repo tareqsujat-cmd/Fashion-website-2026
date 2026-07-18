@@ -1,457 +1,546 @@
 "use client";
 
-import Image from "next/image";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { FiCheck, FiLock, FiPhone } from "react-icons/fi";
+import Image from "next/image";
+import { useRouter, useSearchParams } from "next/navigation";
+import { z } from "zod";
 import { useCart } from "@/store/useStore";
-import { useMounted } from "@/hooks/useMounted";
-import { formatBdt } from "@/lib/money";
-import { confirmOtp, quoteCart, requestOtp, submitOrder } from "./actions";
-import type { QuoteState } from "./actions";
+import { cn, formatPrice } from "@/lib/utils";
+import Button from "@/components/ui/Button";
+import {
+  checkoutIdentity,
+  checkoutSavedAddresses,
+  requestCheckoutOtp,
+  submitOrder,
+  verifyCheckoutOtp,
+  type SavedAddress,
+} from "./actions";
 
 /**
- * Checkout.
+ * The checkout: one calm page, three movements — who you are (with the
+ * phone proven by OTP), where the pieces go, and how you'd like to pay.
+ * The order summary rides sticky alongside like a fitting-room mirror.
  *
- * The cart lives in localStorage, so this is necessarily a client component —
- * but note what it sends: (variantId, quantity) and nothing else. Every figure
- * on this page was priced by the server, and is re-priced again when the order
- * is written. The browser never tells the server what anything costs.
+ * The server reprices everything; this form never sends a price.
  */
+
+const contactSchema = z.object({
+  name: z.string().trim().min(2, "Your full name, please."),
+  phone: z.string().trim().min(6, "A Bangladeshi mobile number is required."),
+  email: z.union([z.email("That email does not look right."), z.literal("")]),
+});
+
+const addressSchema = z.object({
+  line1: z.string().trim().min(3, "House and road, please."),
+  line2: z.string().trim(),
+  area: z.string().trim().min(2, "Area / thana is required."),
+  city: z.string().trim().min(2, "District is required."),
+  postcode: z.string().trim(),
+  notes: z.string().trim(),
+});
+
+type PhoneState = "unverified" | "sent" | "verified" | "trusted";
+
+const DELIVERY_FEE = 80;
+const FREE_DELIVERY_AT = 5000;
+
 export default function CheckoutClient() {
-  const mounted = useMounted();
   const router = useRouter();
-  const lines = useCart((s) => s.lines);
-  const clear = useCart((s) => s.clear);
-  const closeDrawer = useCart((s) => s.close);
-
-  // Arriving at checkout means you are done with the bag. Leaving the drawer
-  // open would put an overlay across the form.
-  useEffect(() => {
-    closeDrawer();
-  }, [closeDrawer]);
-
-  const [quote, setQuote] = useState<QuoteState["quote"] | null>(null);
-  const [quoteError, setQuoteError] = useState("");
-  const [coupon, setCoupon] = useState("");
+  const params = useSearchParams();
+  const { lines, clear } = useCart();
 
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [line1, setLine1] = useState("");
+  const [line2, setLine2] = useState("");
   const [area, setArea] = useState("");
   const [city, setCity] = useState("");
+  const [postcode, setPostcode] = useState("");
   const [notes, setNotes] = useState("");
+  const [payment, setPayment] = useState<"cod" | "sslcommerz">("cod");
+  const [coupon, setCoupon] = useState("");
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState<string | null>(null);
 
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [phoneVerified, setPhoneVerified] = useState(false);
-  const [otpError, setOtpError] = useState("");
-  const [devCode, setDevCode] = useState("");
+  const [phoneState, setPhoneState] = useState<PhoneState>("unverified");
+  const [accountPhone, setAccountPhone] = useState<string | null>(null);
+  const [otp, setOtp] = useState("");
+  const [devCode, setDevCode] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"otp" | "verify" | "order" | null>(null);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const [orderError, setOrderError] = useState("");
-  const [pending, startTransition] = useTransition();
+  // Returned from the gateway without paying?
+  const paymentParam = params.get("payment");
 
-  const cartPayload = lines.map((l) => ({
-    variantId: l.variantId,
-    quantity: l.quantity,
-  }));
-
-  // Reprice on the server whenever the bag changes. What the customer sees is
-  // what the order will be written with.
+  // Prefill from the signed-in account; its phone is already proven. Saved
+  // addresses arrive alongside for one-tap delivery details.
   useEffect(() => {
-    if (!mounted || lines.length === 0) return;
-    let cancelled = false;
-    quoteCart(cartPayload, coupon || undefined).then((res) => {
-      if (cancelled) return;
-      if (res.ok && res.quote) {
-        setQuote(res.quote);
-        setQuoteError("");
-      } else {
-        setQuoteError(res.error ?? "");
-      }
+    let live = true;
+    checkoutIdentity().then((id) => {
+      if (!live || !id.phone) return;
+      setAccountPhone(id.phone);
+      setPhone((p) => p || id.phone!);
+      setName((n) => n || id.name || "");
+      setEmail((e) => e || id.email || "");
+      setPhoneState("trusted");
+    });
+    checkoutSavedAddresses().then((rows) => {
+      if (live) setSavedAddresses(rows);
     });
     return () => {
-      cancelled = true;
+      live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, JSON.stringify(cartPayload), coupon]);
+  }, []);
 
-  const sendCode = () => {
-    setOtpError("");
-    startTransition(async () => {
-      const res = await requestOtp(phone);
-      if (!res.ok) {
-        setOtpError(res.error ?? "Could not send the code.");
-        return;
-      }
-      setOtpSent(true);
-      if (res.devCode) setDevCode(res.devCode);
-    });
+  const applySavedAddress = (a: SavedAddress) => {
+    setSelectedAddress(a.id);
+    setLine1(a.line1);
+    setLine2(a.line2 ?? "");
+    setArea(a.area);
+    setCity(a.city);
+    setPostcode(a.postcode ?? "");
+    setName((n) => n || a.recipientName);
   };
 
-  const verifyCode = () => {
-    setOtpError("");
-    startTransition(async () => {
-      const res = await confirmOtp(phone, otpCode);
-      if (!res.ok) {
-        setOtpError(res.error ?? "That code is not correct.");
-        return;
-      }
-      setPhoneVerified(true);
-    });
+  const subtotal = lines.reduce((n, l) => n + l.price * l.quantity, 0);
+  const delivery = subtotal >= FREE_DELIVERY_AT ? 0 : DELIVERY_FEE;
+  const total = subtotal + delivery;
+
+  const phoneTrusted =
+    phoneState === "trusted" &&
+    accountPhone !== null &&
+    phone.replace(/\D/g, "").endsWith(accountPhone.replace(/\D/g, "").slice(-10));
+  const phoneReady = phoneState === "verified" || phoneTrusted;
+
+  const editPhone = (v: string) => {
+    setPhone(v);
+    if (phoneState === "verified" || phoneState === "sent") setPhoneState("unverified");
+    setDevCode(null);
+    setOtp("");
   };
 
-  const place = () => {
-    setOrderError("");
-    startTransition(async () => {
-      const res = await submitOrder({
-        cart: cartPayload,
-        name,
-        phone,
-        email: email || undefined,
-        address: {
-          line1,
-          area,
-          city,
-          ...(notes ? { notes } : {}),
-        },
-        ...(coupon ? { couponCode: coupon } : {}),
-        paymentMethod: "cod",
-      });
+  const sendCode = async () => {
+    setBusy("otp");
+    setNotice(null);
+    const res = await requestCheckoutOtp(phone);
+    setBusy(null);
+    if (!res.ok) return setNotice(res.error ?? "The code could not be sent.");
+    setDevCode(res.devCode ?? null);
+    setPhoneState("sent");
+  };
 
-      if (!res.ok || !res.orderNumber) {
-        setOrderError(res.error ?? "Something went wrong. Please try again.");
-        return;
+  const confirmCode = async () => {
+    setBusy("verify");
+    setNotice(null);
+    const res = await verifyCheckoutOtp(phone, otp);
+    setBusy(null);
+    if (!res.ok) return setNotice(res.error ?? "That code was not accepted.");
+    setPhoneState("verified");
+  };
+
+  const fieldErrors = useMemo(() => errors, [errors]);
+
+  const placeTheOrder = async () => {
+    setNotice(null);
+    const contact = contactSchema.safeParse({ name, phone, email });
+    const addr = addressSchema.safeParse({ line1, line2, area, city, postcode, notes });
+
+    const nextErrors: Record<string, string> = {};
+    if (!contact.success) {
+      for (const issue of contact.error.issues) {
+        const k = issue.path[0];
+        if (typeof k === "string" && !nextErrors[k]) nextErrors[k] = issue.message;
       }
+    }
+    if (!addr.success) {
+      for (const issue of addr.error.issues) {
+        const k = issue.path[0];
+        if (typeof k === "string" && !nextErrors[k]) nextErrors[k] = issue.message;
+      }
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+    if (!phoneReady) {
+      setNotice("Please verify your mobile number first — it is how we confirm the order.");
+      return;
+    }
 
+    setBusy("order");
+    const res = await submitOrder({
+      cart: lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      address: {
+        line1: line1.trim(),
+        ...(line2.trim() ? { line2: line2.trim() } : {}),
+        area: area.trim(),
+        city: city.trim(),
+        ...(postcode.trim() ? { postcode: postcode.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      },
+      ...(coupon.trim() ? { couponCode: coupon.trim() } : {}),
+      paymentMethod: payment,
+    });
+
+    if (!res.ok) {
+      setBusy(null);
+      setNotice(res.error);
+      return;
+    }
+
+    if (res.kind === "confirmed") {
       clear();
-      router.push(`/order/${res.orderNumber}`);
-    });
+      router.replace(`/order/${res.orderNumber}?t=${encodeURIComponent(res.token)}`);
+      return;
+    }
+
+    // Online payment: keep the bag (they may cancel at the gateway); the
+    // confirmation page clears it once payment lands.
+    sessionStorage.setItem("tc-checkout-pending", "1");
+    window.location.assign(res.url);
   };
 
-  if (!mounted) return <div className="container-luxe py-32" />;
+  const inputCls = (key?: string) =>
+    cn(
+      "w-full rounded-xl border bg-charcoal/40 px-5 py-3.5 text-[15px] text-cream",
+      "placeholder:text-ash/70 transition-colors duration-300",
+      "focus:border-gold/60 focus:outline-none",
+      key && fieldErrors[key] ? "border-bordeaux-soft/60" : "border-cream/12",
+    );
+
+  const label = "mb-2.5 block font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-fog";
+  const err = (key: string) =>
+    fieldErrors[key] ? (
+      <p className="mt-2 text-[12px] text-bordeaux-soft">{fieldErrors[key]}</p>
+    ) : null;
 
   if (lines.length === 0) {
     return (
-      <div className="container-luxe flex min-h-[60vh] flex-col items-center justify-center gap-6 py-24 text-center">
-        <h1 className="font-display text-4xl text-cream">Your bag is empty</h1>
-        <p className="text-sm text-mist">
-          There is nothing to check out just yet.
+      <div className="container-luxe flex flex-col items-center gap-8 py-40 text-center">
+        <p className="font-display text-3xl font-light italic text-mist">
+          Your bag is empty — the checkout can wait.
         </p>
-        <Link
-          href="/shop"
-          className="rounded-full bg-cream px-8 py-3 font-sans-luxe text-xs uppercase tracking-wide-luxe text-noir hover:bg-gold"
-        >
-          Continue shopping
-        </Link>
+        <Button href="/shop">Explore the Collection</Button>
       </div>
     );
   }
 
-  const canPlace =
-    phoneVerified &&
-    name.trim().length >= 2 &&
-    line1.trim().length >= 3 &&
-    area.trim().length >= 2 &&
-    city.trim().length >= 2 &&
-    quote !== null &&
-    !pending;
-
   return (
-    <div className="container-luxe grid gap-12 py-16 lg:grid-cols-[1fr_400px]">
-      {/* ── Details ── */}
+    <>
+      {/* On small screens the full summary sits below the whole form, so a
+          collapsed totals bar rides here — nobody should commit to an order
+          without having seen its number. */}
+      <div className="container-luxe pt-10 lg:hidden">
+        <details className="rounded-2xl border border-cream/10 bg-charcoal/40 px-6 py-4">
+          <summary className="flex cursor-pointer list-none items-baseline justify-between gap-4 [&::-webkit-details-marker]:hidden">
+            <span className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-mist">
+              {lines.length} selection{lines.length > 1 ? "s" : ""} · tap for detail
+            </span>
+            <span className="font-display text-xl font-light text-cream">
+              {formatPrice(total)}
+            </span>
+          </summary>
+          <ul className="mt-4 space-y-2 border-t border-cream/8 pt-4">
+            {lines.map((l) => (
+              <li key={l.id} className="flex justify-between gap-4 text-[13px]">
+                <span className="truncate text-mist">
+                  {l.name} · {l.size} ×{l.quantity}
+                </span>
+                <span className="shrink-0 text-pearl">{formatPrice(l.price * l.quantity)}</span>
+              </li>
+            ))}
+            <li className="flex justify-between gap-4 pt-2 text-[13px] text-mist">
+              <span>Delivery</span>
+              <span>{delivery === 0 ? "Complimentary" : formatPrice(delivery)}</span>
+            </li>
+          </ul>
+        </details>
+      </div>
+
+      <div className="container-luxe grid gap-14 pb-28 pt-8 lg:grid-cols-[1.2fr_1fr] lg:gap-20 lg:pt-12">
+      {/* The form */}
       <div>
-        <h1 className="font-display text-4xl text-cream">Checkout</h1>
-        <p className="mt-2 text-sm text-mist">
-          Cash on delivery, anywhere in Bangladesh.
-        </p>
-
-        {/* Contact */}
-        <section className="mt-10">
-          <h2 className="font-sans-luxe text-[11px] uppercase tracking-luxe text-gold">
-            Contact
-          </h2>
-
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <Field label="Full name" value={name} onChange={setName} required />
-            <Field
-              label="Email (optional)"
-              value={email}
-              onChange={setEmail}
-              type="email"
-            />
+        {paymentParam && paymentParam !== "succeeded" && (
+          <div className="mb-10 rounded-2xl border border-bordeaux-soft/40 bg-bordeaux/25 px-6 py-5">
+            <p className="font-sans-luxe text-[11px] uppercase tracking-wide-luxe text-bordeaux-soft">
+              {paymentParam === "cancelled"
+                ? "The payment was cancelled — nothing was charged."
+                : "The payment did not go through — nothing was charged."}
+            </p>
+            <p className="mt-2 text-sm text-mist">
+              Your selections are still in the bag. Try again below, or choose
+              cash on delivery.
+            </p>
           </div>
+        )}
 
-          {/* Phone + OTP — the anti-fraud gate */}
-          <div className="mt-4">
-            <label className="flex flex-col gap-2">
-              <span className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-                Mobile number
-              </span>
-              <div className="flex gap-2">
-                <input
-                  value={phone}
-                  onChange={(e) => {
-                    setPhone(e.target.value);
-                    setPhoneVerified(false);
-                    setOtpSent(false);
-                  }}
-                  placeholder="01712345678"
-                  inputMode="tel"
-                  disabled={phoneVerified}
-                  className="flex-1 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-cream placeholder:text-ash focus:border-gold focus:outline-none disabled:opacity-60"
-                />
-                {!phoneVerified && (
+        {/* 1 · Contact */}
+        <section>
+          <h2 className="flex items-baseline gap-4 font-display text-2xl font-light text-cream">
+            <span className="font-sans-luxe text-[10px] tracking-luxe text-gold">01</span>
+            Your Details
+          </h2>
+          <div className="mt-7 grid gap-6 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="co-name" className={label}>Full name</label>
+              <input id="co-name" value={name} onChange={(e) => setName(e.target.value)}
+                autoComplete="name" className={inputCls("name")} placeholder="As it should read on the parcel" />
+              {err("name")}
+            </div>
+            <div>
+              <label htmlFor="co-phone" className={label}>Mobile number</label>
+              <div className="flex gap-3">
+                <input id="co-phone" value={phone} onChange={(e) => editPhone(e.target.value)}
+                  autoComplete="tel" inputMode="tel" className={inputCls("phone")} placeholder="01XXXXXXXXX" />
+                {!phoneReady && (
                   <button
                     type="button"
                     onClick={sendCode}
-                    disabled={pending || phone.trim().length < 6}
-                    className="rounded-xl border border-white/20 px-5 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-cream hover:bg-white/5 disabled:opacity-40"
+                    disabled={busy === "otp" || phone.trim().length < 6}
+                    className="shrink-0 rounded-xl border border-gold/50 px-5 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-gold transition-colors hover:bg-gold/10 disabled:opacity-40"
                   >
-                    {otpSent ? "Resend" : "Send code"}
+                    {busy === "otp" ? "Sending…" : phoneState === "sent" ? "Resend" : "Send Code"}
                   </button>
                 )}
               </div>
-            </label>
-
-            {phoneVerified ? (
-              <p
-                role="status"
-                className="mt-2 flex items-center gap-2 text-[11px] text-gold"
-              >
-                <FiCheck /> Phone verified
-              </p>
-            ) : (
-              otpSent && (
-                <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-                  <p className="flex items-center gap-2 text-[11px] text-mist">
-                    <FiPhone size={12} /> We sent a six-digit code to {phone}.
-                  </p>
-                  {devCode && (
-                    <p className="mt-2 rounded-md bg-gold/10 px-3 py-2 font-mono text-[11px] text-gold">
-                      Dev mode — no SMS provider is wired yet. Code: {devCode}
-                    </p>
-                  )}
-                  <div className="mt-3 flex gap-2">
-                    <input
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="000000"
-                      inputMode="numeric"
-                      maxLength={6}
-                      aria-label="Verification code"
-                      className="w-32 rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-center font-mono tracking-[0.3em] text-cream focus:border-gold focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={verifyCode}
-                      disabled={pending || otpCode.length !== 6}
-                      className="rounded-xl bg-cream px-5 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-noir hover:bg-gold disabled:opacity-40"
-                    >
-                      Verify
-                    </button>
-                  </div>
-                </div>
-              )
-            )}
-
-            {otpError && (
-              <p role="alert" className="mt-2 text-[11px] text-bordeaux-soft">
-                {otpError}
-              </p>
-            )}
-          </div>
-        </section>
-
-        {/* Address */}
-        <section className="mt-10">
-          <h2 className="font-sans-luxe text-[11px] uppercase tracking-luxe text-gold">
-            Delivery address
-          </h2>
-          <div className="mt-5 grid gap-4">
-            <Field
-              label="House, road"
-              value={line1}
-              onChange={setLine1}
-              required
-            />
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Area / Thana" value={area} onChange={setArea} required />
-              <Field label="District" value={city} onChange={setCity} required />
+              {err("phone")}
+              {phoneReady && (
+                <p className="mt-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-gold">
+                  {phoneTrusted ? "Verified via your account" : "Number verified"}
+                </p>
+              )}
             </div>
-            <Field
-              label="Delivery notes (optional)"
-              value={notes}
-              onChange={setNotes}
-            />
+            <div>
+              <label htmlFor="co-email" className={label}>Email (optional)</label>
+              <input id="co-email" value={email} onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email" inputMode="email" className={inputCls("email")} placeholder="For the receipt" />
+              {err("email")}
+            </div>
+
+            {phoneState === "sent" && (
+              <div className="sm:col-span-2">
+                <label htmlFor="co-otp" className={label}>The 6-digit code we sent</label>
+                <div className="flex gap-3">
+                  <input id="co-otp" value={otp} onChange={(e) => setOtp(e.target.value)}
+                    inputMode="numeric" maxLength={6} className={cn(inputCls(), "max-w-44 text-center tracking-[0.5em]")} placeholder="••••••" />
+                  <button
+                    type="button"
+                    onClick={confirmCode}
+                    disabled={busy === "verify" || otp.length !== 6}
+                    className="shrink-0 rounded-xl bg-gold px-6 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-navy-deep transition-all hover:brightness-105 disabled:opacity-40"
+                  >
+                    {busy === "verify" ? "Checking…" : "Verify"}
+                  </button>
+                </div>
+                {devCode && (
+                  <p className="mt-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
+                    Dev environment — your code is <span className="text-gold">{devCode}</span>
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Payment */}
-        <section className="mt-10">
-          <h2 className="font-sans-luxe text-[11px] uppercase tracking-luxe text-gold">
-            Payment
+        {/* 2 · Delivery */}
+        <section className="mt-14">
+          <h2 className="flex items-baseline gap-4 font-display text-2xl font-light text-cream">
+            <span className="font-sans-luxe text-[10px] tracking-luxe text-gold">02</span>
+            Delivery Address
           </h2>
-          <div className="mt-5 rounded-xl border border-gold/30 bg-gold/5 p-5">
-            <p className="font-sans-luxe text-xs uppercase tracking-wide-luxe text-cream">
-              Cash on delivery
-            </p>
-            <p className="mt-2 text-[11px] leading-relaxed text-mist">
-              Pay the courier in cash when your order arrives. We will call to
-              confirm before dispatch.
-            </p>
-          </div>
-        </section>
-      </div>
 
-      {/* ── Summary ── */}
-      <aside>
-        <div className="sticky top-28 rounded-2xl border border-white/10 glass p-7">
-          <h2 className="font-display text-2xl text-cream">Your order</h2>
-
-          {quoteError && (
-            <p role="alert" className="mt-4 text-[11px] text-bordeaux-soft">
-              {quoteError}
-            </p>
+          {savedAddresses.length > 0 && (
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+              {savedAddresses.map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  onClick={() => applySavedAddress(a)}
+                  aria-pressed={selectedAddress === a.id}
+                  className={cn(
+                    "rounded-2xl border p-5 text-left transition-all duration-300",
+                    selectedAddress === a.id
+                      ? "border-gold/70 bg-gold/8"
+                      : "border-cream/12 hover:border-cream/30",
+                  )}
+                >
+                  <span className="font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-gold">
+                    {a.label || "Saved address"}
+                  </span>
+                  <span className="mt-1.5 block truncate font-display text-[15px] font-light text-cream">
+                    {a.recipientName}
+                  </span>
+                  <span className="mt-1 block truncate text-[12px] leading-relaxed text-mist">
+                    {[a.line1, a.area, a.city].filter(Boolean).join(", ")}
+                  </span>
+                </button>
+              ))}
+            </div>
           )}
 
-          <ul className="mt-6 flex flex-col gap-4">
-            {(quote?.lines ?? []).map((l) => (
-              <li key={l.variantId} className="flex gap-3">
-                <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-charcoal">
-                  {l.imageUrl && (
-                    <Image
-                      src={l.imageUrl}
-                      alt={l.name}
-                      fill
-                      sizes="64px"
-                      className="object-cover"
-                    />
-                  )}
-                </div>
-                <div className="flex-1">
-                  <p className="font-display text-sm text-cream">{l.name}</p>
-                  <p className="mt-0.5 text-[10px] text-ash">
-                    {l.size} · {l.colorName} · ×{l.quantity}
+          <div className="mt-7 grid gap-6 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <label htmlFor="co-line1" className={label}>House, road, building</label>
+              <input id="co-line1" value={line1} onChange={(e) => setLine1(e.target.value)}
+                autoComplete="address-line1" className={inputCls("line1")} placeholder="House 12, Road 5…" />
+              {err("line1")}
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="co-line2" className={label}>Apartment, floor (optional)</label>
+              <input id="co-line2" value={line2} onChange={(e) => setLine2(e.target.value)}
+                autoComplete="address-line2" className={inputCls()} />
+            </div>
+            <div>
+              <label htmlFor="co-area" className={label}>Area / Thana</label>
+              <input id="co-area" value={area} onChange={(e) => setArea(e.target.value)}
+                className={inputCls("area")} placeholder="Gulshan" />
+              {err("area")}
+            </div>
+            <div>
+              <label htmlFor="co-city" className={label}>District</label>
+              <input id="co-city" value={city} onChange={(e) => setCity(e.target.value)}
+                autoComplete="address-level2" className={inputCls("city")} placeholder="Dhaka" />
+              {err("city")}
+            </div>
+            <div>
+              <label htmlFor="co-post" className={label}>Postcode (optional)</label>
+              <input id="co-post" value={postcode} onChange={(e) => setPostcode(e.target.value)}
+                autoComplete="postal-code" className={inputCls()} />
+            </div>
+            <div>
+              <label htmlFor="co-notes" className={label}>Delivery notes (optional)</label>
+              <input id="co-notes" value={notes} onChange={(e) => setNotes(e.target.value)}
+                className={inputCls()} placeholder="Call on arrival…" />
+            </div>
+          </div>
+        </section>
+
+        {/* 3 · Payment */}
+        <section className="mt-14">
+          <h2 className="flex items-baseline gap-4 font-display text-2xl font-light text-cream">
+            <span className="font-sans-luxe text-[10px] tracking-luxe text-gold">03</span>
+            Payment
+          </h2>
+          <div className="mt-7 grid gap-5 sm:grid-cols-2">
+            {(
+              [
+                ["cod", "Cash on Delivery", "Pay at your door, in taka, once the parcel is in your hands."],
+                ["sslcommerz", "Pay Online", "Cards, bKash, Nagad and rocket — settled securely before dispatch."],
+              ] as const
+            ).map(([key, title, blurb]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPayment(key)}
+                aria-pressed={payment === key}
+                className={cn(
+                  "rounded-2xl border p-6 text-left transition-all duration-300",
+                  payment === key
+                    ? "border-gold/70 bg-gold/8"
+                    : "border-cream/12 hover:border-cream/30",
+                )}
+              >
+                <span className="flex items-center justify-between">
+                  <span className="font-display text-lg font-light text-cream">{title}</span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "h-4 w-4 rounded-full border transition-all duration-300",
+                      payment === key ? "border-gold bg-gold" : "border-cream/30",
+                    )}
+                  />
+                </span>
+                <span className="mt-2 block text-[13px] leading-relaxed text-mist">{blurb}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="mt-6 max-w-sm">
+            <label htmlFor="co-coupon" className={label}>
+              Promotional code (optional)
+            </label>
+            <input
+              id="co-coupon"
+              value={coupon}
+              onChange={(e) => setCoupon(e.target.value)}
+              autoComplete="off"
+              autoCapitalize="characters"
+              className={inputCls()}
+              placeholder="Entered here, honoured at the counter"
+            />
+            <p className="mt-2 font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-ash">
+              Validated by the house when the order is placed.
+            </p>
+          </div>
+        </section>
+
+        {notice && (
+          <p role="alert" className="mt-8 rounded-xl border border-bordeaux-soft/40 bg-bordeaux/25 px-5 py-4 text-sm text-bordeaux-soft">
+            {notice}
+          </p>
+        )}
+
+        <div className="mt-10">
+          <Button size="lg" onClick={placeTheOrder} disabled={busy === "order"} className="w-full sm:w-auto">
+            {busy === "order"
+              ? "Placing Your Order…"
+              : payment === "cod"
+                ? `Place Order · ${formatPrice(total)}`
+                : `Continue to Payment · ${formatPrice(total)}`}
+          </Button>
+          <p className="mt-4 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
+            Every order is confirmed by a call before dispatch.
+          </p>
+        </div>
+      </div>
+
+      {/* The mirror */}
+      <aside className="lg:sticky lg:top-32 lg:self-start">
+        <div className="rounded-3xl border border-cream/10 bg-charcoal/40 p-8">
+          <h2 className="font-display text-2xl font-light text-cream">Your Selections</h2>
+          <ul className="mt-6 divide-y divide-cream/8">
+            {lines.map((l) => (
+              <li key={l.id} className="flex gap-4 py-5">
+                <Link href={`/product/${l.slug}`} className="relative block h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-charcoal">
+                  <Image src={l.image} alt={l.name} fill sizes="64px" className="object-cover" />
+                </Link>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-[16px] font-light text-cream">{l.name}</p>
+                  <p className="mt-1 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
+                    {l.size} · {l.color} · ×{l.quantity}
                   </p>
-                  <p className="mt-1 font-mono text-xs text-mist">
-                    {formatBdt(l.lineTotalMinor)}
-                  </p>
                 </div>
+                <p className="shrink-0 font-sans-luxe text-sm text-pearl">
+                  {formatPrice(l.price * l.quantity)}
+                </p>
               </li>
             ))}
           </ul>
 
-          {/* Coupon */}
-          <div className="mt-6 flex gap-2">
-            <input
-              value={coupon}
-              onChange={(e) => setCoupon(e.target.value)}
-              placeholder="Promo code"
-              aria-label="Promo code"
-              className="flex-1 rounded-full border border-white/15 bg-white/5 px-4 py-2.5 text-xs text-cream placeholder:text-ash focus:border-gold focus:outline-none"
-            />
-          </div>
-
-          {quote && (
-            <dl className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-6 text-sm">
-              <Row label="Subtotal" value={formatBdt(quote.subtotalMinor)} />
-              {quote.discountMinor > 0 && (
-                <Row
-                  label={`Discount (${quote.couponCode})`}
-                  value={`−${formatBdt(quote.discountMinor)}`}
-                  accent
-                />
-              )}
-              <Row
-                label="Delivery"
-                value={
-                  quote.shippingMinor === 0
-                    ? "Complimentary"
-                    : formatBdt(quote.shippingMinor)
-                }
-              />
-              <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-4">
-                <span className="font-display text-lg text-cream">
-                  Pay on delivery
-                </span>
-                <span className="font-display text-2xl text-cream">
-                  {formatBdt(quote.totalMinor)}
-                </span>
-              </div>
-            </dl>
-          )}
-
-          {orderError && (
-            <p role="alert" className="mt-4 text-[11px] text-bordeaux-soft">
-              {orderError}
-            </p>
-          )}
-
-          <button
-            onClick={place}
-            disabled={!canPlace}
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-cream py-4 font-sans-luxe text-xs uppercase tracking-wide-luxe text-noir transition-colors hover:bg-gold disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <FiLock size={14} />
-            {pending ? "Placing order…" : "Place order"}
-          </button>
-
-          {!phoneVerified && (
-            <p className="mt-3 text-center text-[10px] text-ash">
-              Verify your mobile number to continue.
-            </p>
-          )}
+          <dl className="mt-2 space-y-3 border-t border-cream/10 pt-5 font-sans-luxe text-sm">
+            <div className="flex justify-between text-mist">
+              <dt>Subtotal</dt>
+              <dd>{formatPrice(subtotal)}</dd>
+            </div>
+            <div className="flex justify-between text-mist">
+              <dt>Delivery</dt>
+              <dd>{delivery === 0 ? "Complimentary" : formatPrice(delivery)}</dd>
+            </div>
+            <div className="flex justify-between border-t border-cream/10 pt-4 text-base">
+              <dt className="text-cream">Total</dt>
+              <dd className="font-display text-2xl font-light text-cream">{formatPrice(total)}</dd>
+            </div>
+          </dl>
+          <p className="mt-4 font-sans-luxe text-[9px] uppercase leading-relaxed tracking-wide-luxe text-ash">
+            Totals are re-checked by the house at the moment of ordering.
+          </p>
         </div>
       </aside>
-    </div>
-  );
-}
-
-function Field({
-  label,
-  value,
-  onChange,
-  type = "text",
-  required = false,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  required?: boolean;
-}) {
-  return (
-    <label className="flex flex-col gap-2">
-      <span className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-        {label}
-      </span>
-      <input
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        required={required}
-        className="rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm text-cream placeholder:text-ash focus:border-gold focus:outline-none"
-      />
-    </label>
-  );
-}
-
-function Row({
-  label,
-  value,
-  accent = false,
-}: {
-  label: string;
-  value: string;
-  accent?: boolean;
-}) {
-  return (
-    <div className="flex items-center justify-between">
-      <dt className="text-mist">{label}</dt>
-      <dd className={accent ? "text-gold" : "text-cream"}>{value}</dd>
-    </div>
+      </div>
+    </>
   );
 }

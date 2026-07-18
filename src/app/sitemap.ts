@@ -18,7 +18,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }),
   );
 
-  const slugs = await getAllProductSlugs();
+  // The static routes must ship even if the database is unreachable at build.
+  const slugs = await getAllProductSlugs().catch(() => [] as string[]);
   const products = slugs.map((slug) => ({
     url: `${SITE.url}/product/${slug}`,
     lastModified: now,

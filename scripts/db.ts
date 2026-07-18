@@ -23,6 +23,7 @@ import postgres from "postgres";
 import { adminUsers, permissions, roles } from "../src/server/db/schema";
 import * as schema from "../src/server/db/schema";
 import { assignRoles, seedRbac } from "../src/server/auth/seed";
+import { sweepExpiredOrders } from "../src/server/orders/sweep";
 import { hashPassword } from "../src/server/auth/password";
 import {
   generateTotpSecret,
@@ -304,8 +305,27 @@ async function main(): Promise<void> {
         break;
       }
 
+      /**
+       * Release stock held by abandoned orders. Safe to run repeatedly — it only
+       * touches orders nobody has confirmed, and does nothing when there are none.
+       * Run this on a timer if you would rather use system cron than the HTTP
+       * endpoint: `* /5 * * * * cd /app && npm run db:sweep`
+       */
+      case "sweep": {
+        const swept = await sweepExpiredOrders(db);
+        if (swept.length === 0) {
+          console.log("nothing to sweep — no abandoned orders holding stock");
+        } else {
+          console.log(`swept ${swept.length} abandoned order(s), stock released:`);
+          for (const s of swept) console.log(`  - ${s.orderNumber} (was ${s.from})`);
+        }
+        break;
+      }
+
       default:
-        console.log("Usage: migrate | seed | admin <email> <name> | status");
+        console.log(
+          "Usage: migrate | seed | admin <email> <name> | status | sweep",
+        );
         process.exitCode = 1;
     }
   } finally {

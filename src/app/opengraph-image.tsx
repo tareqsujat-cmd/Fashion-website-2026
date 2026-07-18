@@ -30,7 +30,7 @@ export default function Image() {
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: "#060708",
+          backgroundColor: "#2A1F1B",
           backgroundImage:
             "radial-gradient(900px 560px at 72% 30%, rgba(200,169,106,0.20), rgba(6,7,8,0) 62%)",
         }}

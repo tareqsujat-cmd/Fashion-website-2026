@@ -66,6 +66,13 @@ export interface CartLine {
   size: string;
   color: string;
   quantity: number;
+  /**
+   * Stock at the moment of adding — the drawer's quantity ceiling, so a
+   * customer is never invited to reach for what isn't there. Optional
+   * because carts persisted before this field exist; those fall back to
+   * the server-side per-line maximum. Checkout re-verifies regardless.
+   */
+  available?: number;
 }
 
 export interface Review {

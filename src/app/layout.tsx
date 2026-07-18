@@ -1,24 +1,29 @@
 import type { Metadata, Viewport } from "next";
-import { Playfair_Display, DM_Sans, Inter } from "next/font/google";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 import { SITE } from "@/lib/constants";
 
-import AtmosphereBackground from "@/components/backgrounds/AtmosphereBackground";
-import StorefrontShell from "@/components/layout/StorefrontShell";
+import IntroGate from "@/components/intro/IntroGate";
+import SiteChrome from "@/components/shell/SiteChrome";
 
-const playfair = Playfair_Display({
+/**
+ * The house typefaces.
+ *
+ * Cormorant Garamond — the editorial serif. Set large, light and close, it is
+ * the voice of every headline in the building.
+ * Manrope — the quiet modern grotesque for body, labels and interface.
+ * Two families, self-hosted by next/font; nothing else loads.
+ */
+const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
-  variable: "--font-playfair",
+  weight: ["300", "400", "500", "600"],
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
   display: "swap",
 });
-const dmSans = DM_Sans({
+const manrope = Manrope({
   subsets: ["latin"],
-  variable: "--font-dmsans",
-  display: "swap",
-});
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
+  variable: "--font-manrope",
   display: "swap",
 });
 
@@ -56,12 +61,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#060708",
+  themeColor: "#1B120A",
   width: "device-width",
   initialScale: 1,
-  // Allow content to extend into display cutouts; combined with the
-  // safe-area padding in globals.css this keeps fixed chrome clear of
-  // notches, rounded corners and the home indicator.
+  // Content may extend into display cutouts; safe-area padding in
+  // globals.css keeps fixed chrome clear of notches and the home indicator.
   viewportFit: "cover",
 };
 
@@ -69,22 +73,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html
-      lang="en"
-      className={`${playfair.variable} ${dmSans.variable} ${inter.variable} antialiased`}
-    >
+    <html lang="en" className={`${cormorant.variable} ${manrope.variable}`}>
       <body className="min-h-screen bg-noir text-cream">
-        {/* StorefrontShell decides whether this route gets the storefront chrome
-            (nav, footer, intro film, audio dock) or is rendered bare, as /admin
-            must be. The decision is made client-side with usePathname(): reading
-            request headers here instead would opt the whole app into dynamic
-            rendering and destroy static generation for every storefront route.
-
-            AtmosphereBackground is a Server Component, so it is rendered here
-            and passed down — a client component cannot import one. */}
-        <StorefrontShell backdrop={<AtmosphereBackground />}>
-          {children}
-        </StorefrontShell>
+        <SiteChrome>{children}</SiteChrome>
+        <IntroGate />
       </body>
     </html>
   );

@@ -2,10 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    // Using remote placeholder imagery (Lorem Picsum — free, no attribution).
-    // Unoptimized keeps the dev experience fast and avoids the optimizer
-    // round-trip for purely decorative placeholder art.
-    unoptimized: true,
+    // The optimizer is ON: catalogue imagery is remote (Unsplash) and was
+    // shipping at source size to every viewport. With it enabled, next/image
+    // serves per-breakpoint WebP through /_next/image — the single biggest
+    // payload lever on /shop. Local lookbook AVIFs pass through it too and
+    // gain responsive sizes.
     remotePatterns: [
       { protocol: "https", hostname: "picsum.photos" },
       { protocol: "https", hostname: "fastly.picsum.photos" },

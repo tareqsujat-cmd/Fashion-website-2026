@@ -11,6 +11,7 @@
  */
 
 export type FulfillmentStatus =
+  | "awaiting_payment" // online prepayment: stock held during the bKash redirect
   | "pending_verification"
   | "verified"
   | "processing"
@@ -32,6 +33,8 @@ export type PaymentStatus =
   | "failed";
 
 export type FulfillmentEvent =
+  | "payment_succeeded" // online payment cleared → join the normal queue
+  | "payment_failed" // online payment failed/abandoned/expired → release stock
   | "verify" // confirmation call succeeded
   | "reject" // unreachable / suspected fraud
   | "start_processing"
@@ -52,6 +55,15 @@ export type FulfillmentEvent =
  * *return*, not a cancellation.
  */
 const FULFILLMENT: Record<FulfillmentStatus, Partial<Record<FulfillmentEvent, FulfillmentStatus>>> = {
+  awaiting_payment: {
+    // Online prepayment only. Stock is held here so the item is not oversold
+    // during the redirect to the gateway. It leaves this state exactly two ways:
+    // the payment clears (→ the normal queue) or it does not (→ cancelled,
+    // stock released). It cannot be verified or shipped while unpaid.
+    payment_succeeded: "pending_verification",
+    payment_failed: "cancelled",
+    cancel: "cancelled",
+  },
   pending_verification: {
     verify: "verified",
     reject: "rejected",
@@ -89,6 +101,9 @@ const FULFILLMENT: Record<FulfillmentStatus, Partial<Record<FulfillmentEvent, Fu
 
 /** Statuses at which stock is still held for this order. */
 export const RESERVING_STATUSES: readonly FulfillmentStatus[] = [
+  // Held during the payment redirect too, so the last item is not sold twice
+  // while the customer is on the gateway's page.
+  "awaiting_payment",
   "pending_verification",
   "verified",
   "processing",

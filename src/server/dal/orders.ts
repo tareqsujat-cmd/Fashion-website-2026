@@ -1,6 +1,6 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
 import type { Db } from "../auth/seed";
-import { orderEvents, orderItems, orders } from "../db/orders";
+import { notifications, orderEvents, orderItems, orders } from "../db/orders";
 import { PERMISSIONS, requirePermission } from "../auth/rbac";
 import type { AdminPrincipal } from "../auth/rbac";
 import { writeAudit } from "../audit/log";
@@ -12,6 +12,8 @@ import {
   releasesStock,
 } from "../orders/state-machine";
 import type { FulfillmentEvent, FulfillmentStatus } from "../orders/state-machine";
+import { notifyOrder } from "../notifications/order-sms";
+import type { OrderNotificationEvent } from "../notifications/order-sms";
 
 /**
  * Order operations for the admin.
@@ -35,13 +37,79 @@ export interface OrderListRow {
   highValue: boolean;
 }
 
+export interface OrderPage {
+  rows: OrderListRow[];
+  /** Opaque. Pass back to fetch the next page; null when there are no more. */
+  nextCursor: string | null;
+}
+
+/**
+ * Keyset ("cursor") pagination, not OFFSET.
+ *
+ * OFFSET 5000 makes Postgres walk and discard five thousand rows to hand back
+ * twenty — page 200 is far slower than page 1, and rows shift under the reader
+ * when a new order arrives mid-browse. A keyset seeks straight to the position
+ * on the (placed_at, id) index and is the same speed on page 1 and page 1000.
+ *
+ * The tuple includes `id` because placed_at is not unique: two orders placed in
+ * the same millisecond would otherwise be an unstable boundary and one of them
+ * could be skipped or repeated across pages.
+ */
+function encodeCursor(placedAt: Date, id: string): string {
+  return Buffer.from(`${placedAt.toISOString()}|${id}`).toString("base64url");
+}
+
+function decodeCursor(cursor: string): { placedAt: Date; id: string } | null {
+  try {
+    const [iso, id] = Buffer.from(cursor, "base64url").toString().split("|");
+    if (!iso || !id) return null;
+    const placedAt = new Date(iso);
+    if (Number.isNaN(placedAt.getTime())) return null;
+    return { placedAt, id };
+  } catch {
+    return null; // a malformed cursor is simply the first page, never an error
+  }
+}
+
 export async function listOrders(
   db: Db,
   principal: AdminPrincipal | null,
-  opts: { status?: FulfillmentStatus; limit?: number } = {},
-): Promise<OrderListRow[]> {
+  opts: {
+    status?: FulfillmentStatus;
+    /** Order number, customer name or phone. */
+    search?: string;
+    limit?: number;
+    cursor?: string;
+  } = {},
+): Promise<OrderPage> {
   requirePermission(principal, PERMISSIONS.ORDER_READ);
 
+  const limit = Math.min(100, Math.max(5, opts.limit ?? 25));
+  const cursor = opts.cursor ? decodeCursor(opts.cursor) : null;
+  const term = opts.search?.trim();
+
+  const filters = [
+    opts.status ? eq(orders.fulfillmentStatus, opts.status) : undefined,
+    // Seek past the last row of the previous page. Drizzle operators rather than
+    // a raw sql`` fragment: postgres-js cannot bind a Date into a template
+    // parameter, which passes under PGlite in tests and then 500s in production.
+    cursor
+      ? or(
+          lt(orders.placedAt, cursor.placedAt),
+          and(eq(orders.placedAt, cursor.placedAt), lt(orders.id, cursor.id)),
+        )
+      : undefined,
+    term
+      ? or(
+          ilike(orders.orderNumber, `%${term}%`),
+          ilike(orders.customerName, `%${term}%`),
+          ilike(orders.customerPhone, `%${term}%`),
+        )
+      : undefined,
+  ].filter(Boolean);
+
+  // Fetch one more than asked, purely to learn whether another page exists —
+  // cheaper than a second COUNT(*) over the whole table.
   const rows = await db
     .select({
       id: orders.id,
@@ -58,18 +126,23 @@ export async function listOrders(
       )`,
     })
     .from(orders)
-    .where(opts.status ? eq(orders.fulfillmentStatus, opts.status) : undefined)
-    // Oldest pending first: an order waiting two days for its confirmation call
-    // is the one that matters, not the one placed a minute ago.
-    .orderBy(desc(orders.placedAt))
-    .limit(Math.min(200, opts.limit ?? 50));
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(orders.placedAt), desc(orders.id))
+    .limit(limit + 1);
 
-  return rows.map((r) => ({
-    ...r,
-    fulfillmentStatus: r.fulfillmentStatus as FulfillmentStatus,
-    itemCount: Number(r.itemCount),
-    highValue: r.totalMinor >= HIGH_VALUE_REVIEW_MINOR,
-  }));
+  const hasMore = rows.length > limit;
+  const page = hasMore ? rows.slice(0, limit) : rows;
+  const last = page[page.length - 1];
+
+  return {
+    rows: page.map((r) => ({
+      ...r,
+      fulfillmentStatus: r.fulfillmentStatus as FulfillmentStatus,
+      itemCount: Number(r.itemCount),
+      highValue: r.totalMinor >= HIGH_VALUE_REVIEW_MINOR,
+    })),
+    nextCursor: hasMore && last ? encodeCursor(last.placedAt, last.id) : null,
+  };
 }
 
 export async function getOrderDetail(
@@ -98,16 +171,30 @@ export async function getOrderDetail(
     .where(eq(orderEvents.orderId, order.id))
     .orderBy(desc(orderEvents.createdAt));
 
+  // What we actually told this customer, and whether it reached them. Support
+  // gets asked "nobody told me it shipped" and needs to answer from evidence.
+  const messages = await db
+    .select()
+    .from(notifications)
+    .where(eq(notifications.orderId, order.id))
+    .orderBy(desc(notifications.createdAt));
+
   return {
     order,
     items,
     events,
+    messages,
     highValue: order.totalMinor >= HIGH_VALUE_REVIEW_MINOR,
   };
 }
 
 /** Which permission does each transition require? */
 const PERMISSION_FOR: Record<FulfillmentEvent, (typeof PERMISSIONS)[keyof typeof PERMISSIONS]> = {
+  // Driven by the payment gateway callback, never a human. They are listed here
+  // only so the map stays exhaustive; SYSTEM_EVENTS below bars them from the
+  // admin transition path so no logged-in admin can fake a payment result.
+  payment_succeeded: PERMISSIONS.ORDER_APPROVE,
+  payment_failed: PERMISSIONS.ORDER_APPROVE,
   verify: PERMISSIONS.ORDER_APPROVE,
   reject: PERMISSIONS.ORDER_REJECT,
   cancel: PERMISSIONS.ORDER_CANCEL,
@@ -119,6 +206,9 @@ const PERMISSION_FOR: Record<FulfillmentEvent, (typeof PERMISSIONS)[keyof typeof
   refuse: PERMISSIONS.ORDER_FULFIL,
   return: PERMISSIONS.ORDER_REFUND,
 };
+
+/** Events the payment system owns. Barred from the admin transition endpoint. */
+const SYSTEM_EVENTS = new Set<FulfillmentEvent>(["payment_succeeded", "payment_failed"]);
 
 /**
  * Advance an order.
@@ -136,6 +226,12 @@ export async function transitionOrder(
   note?: string,
   now: Date = new Date(),
 ): Promise<FulfillmentStatus> {
+  // A gateway result is not an admin action. Even an admin holding every
+  // permission cannot post one through this endpoint — payment outcomes arrive
+  // only via the HMAC-verified callback, which calls settlePrepaidOrder instead.
+  if (SYSTEM_EVENTS.has(event)) {
+    throw new Error(`"${event}" is set by the payment system, not by an admin.`);
+  }
   requirePermission(principal, PERMISSION_FOR[event]);
 
   const [order] = await db
@@ -199,6 +295,17 @@ export async function transitionOrder(
     before: { fulfillmentStatus: from, paymentStatus: order.paymentStatus },
     after: { fulfillmentStatus: to, paymentStatus: payment, note },
   });
+
+  // Keep the customer informed. Outside the transaction, and never able to fail
+  // the transition — the parcel really has shipped whether or not the SMS lands.
+  const NOTIFY: Partial<Record<FulfillmentEvent, OrderNotificationEvent>> = {
+    verify: "order_confirmed",
+    ship: "order_shipped",
+    cancel: "order_cancelled",
+    reject: "order_cancelled",
+  };
+  const notice = NOTIFY[event];
+  if (notice) await notifyOrder(db, order.id, notice, now);
 
   return to;
 }

@@ -1,133 +1,52 @@
 "use server";
 
 import { headers } from "next/headers";
+import { z } from "zod";
 import { getDb } from "@/server/db/client";
-import { priceCart, CheckoutError } from "@/server/orders/pricing";
-import type { CheckoutLine } from "@/server/orders/pricing";
-import { checkoutCartSchema } from "@/server/orders/pricing";
-import { OtpError, sendOtp, verifyOtp } from "@/server/orders/phone-otp";
-import {
-  OrderError,
-  placeOrder,
-  placeOrderSchema,
-} from "@/server/orders/checkout";
-import { OutOfStockError } from "@/server/orders/inventory-reservation";
+import { getCurrentCustomer } from "@/server/customers/current";
+import { listAddresses } from "@/server/customers/addresses";
+import { sendOtp, verifyOtp, normalisePhone, OtpError } from "@/server/orders/phone-otp";
+import { placeOrder, placeOrderSchema, OrderError } from "@/server/orders/checkout";
+import { initiatePrepaidOrder } from "@/server/orders/prepaid";
+import { CheckoutError } from "@/server/orders/pricing";
+import { PaymentError } from "@/server/payments/provider";
 
 /**
- * Checkout server actions.
+ * Checkout server actions — thin doors into the order engine.
  *
- * Every amount the customer is shown comes back from the server, priced from the
- * database. The browser's cart is treated as a list of *intentions*
- * — (variantId, quantity) — and nothing more.
+ * All pricing, stock reservation and fraud controls live in src/server; these
+ * actions only gather the request context (IP, signed-in customer) and map
+ * domain errors to messages a customer can act on. The cart payload carries
+ * (variantId, quantity) and NOTHING else — the server reprices everything.
  */
 
-async function clientIp(): Promise<string | null> {
+async function reqMeta() {
   const h = await headers();
-  return h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null;
+  return { ip: h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null };
 }
-
-/* ── Repricing ──────────────────────────────────────────────────────────────*/
-
-export interface QuoteState {
-  ok: boolean;
-  error?: string;
-  quote?: {
-    lines: {
-      variantId: string;
-      name: string;
-      sku: string;
-      size: string;
-      colorName: string;
-      imageUrl: string | null;
-      unitPriceMinor: number;
-      quantity: number;
-      lineTotalMinor: number;
-    }[];
-    subtotalMinor: number;
-    discountMinor: number;
-    shippingMinor: number;
-    totalMinor: number;
-    couponCode: string | null;
-  };
-}
-
-/**
- * Reprice the cart on the server so the customer sees the REAL total before
- * they commit — the same figure the order will be written with.
- */
-export async function quoteCart(
-  rawCart: unknown,
-  couponCode?: string,
-): Promise<QuoteState> {
-  const parsed = checkoutCartSchema.safeParse(rawCart);
-  if (!parsed.success) {
-    return { ok: false, error: "Your bag could not be read. Please refresh." };
-  }
-
-  try {
-    const cart = await priceCart(getDb(), parsed.data as CheckoutLine[], {
-      couponCode,
-    });
-    return {
-      ok: true,
-      quote: {
-        lines: cart.lines.map((l) => ({
-          variantId: l.variantId,
-          name: l.productName,
-          sku: l.sku,
-          size: l.size,
-          colorName: l.colorName,
-          imageUrl: l.imageUrl,
-          unitPriceMinor: l.unitPriceMinor,
-          quantity: l.quantity,
-          lineTotalMinor: l.lineTotalMinor,
-        })),
-        subtotalMinor: cart.subtotalMinor,
-        discountMinor: cart.discountMinor,
-        shippingMinor: cart.shippingMinor,
-        totalMinor: cart.totalMinor,
-        couponCode: cart.couponCode,
-      },
-    };
-  } catch (err) {
-    if (err instanceof CheckoutError) return { ok: false, error: err.message };
-    throw err;
-  }
-}
-
-/* ── Phone OTP ──────────────────────────────────────────────────────────────*/
 
 export interface OtpState {
   ok: boolean;
   error?: string;
-  sent?: boolean;
-  /**
-   * DEV ONLY. No SMS provider is wired yet, so the code is echoed back to make
-   * the flow testable. `NODE_ENV` gates it — shipping this in production would
-   * hand every attacker a free OTP.
-   */
+  /** DEV ONLY echo, gated on NODE_ENV, for working without an SMS provider. */
   devCode?: string;
 }
 
-export async function requestOtp(phone: string): Promise<OtpState> {
+export async function requestCheckoutOtp(phone: string): Promise<OtpState> {
   try {
-    const sent = await sendOtp(getDb(), phone, { ip: await clientIp() });
-
-    // ⚠ Replace with a real SMS gateway before launch. A local Bangladeshi
-    // aggregator is ~10-20x cheaper per message than Twilio.
+    const { ip } = await reqMeta();
+    const sent = await sendOtp(getDb(), phone, { ip });
     if (process.env.NODE_ENV !== "production") {
-      console.warn(`[dev] OTP for ${sent.phone}: ${sent.code}`);
-      return { ok: true, sent: true, devCode: sent.code };
+      return { ok: true, devCode: sent.code };
     }
-
-    return { ok: true, sent: true };
+    return { ok: true };
   } catch (err) {
     if (err instanceof OtpError) return { ok: false, error: err.message };
     throw err;
   }
 }
 
-export async function confirmOtp(
+export async function verifyCheckoutOtp(
   phone: string,
   code: string,
 ): Promise<OtpState> {
@@ -140,37 +59,97 @@ export async function confirmOtp(
   }
 }
 
-/* ── Placing the order ──────────────────────────────────────────────────────*/
-
-export interface PlaceState {
-  ok: boolean;
-  error?: string;
-  orderNumber?: string;
+/** True when the signed-in account's verified phone matches this order. */
+export async function checkoutIdentity(): Promise<{
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+}> {
+  const customer = await getCurrentCustomer();
+  if (!customer) return { name: null, phone: null, email: null };
+  return { name: customer.name, phone: customer.phone, email: customer.email };
 }
 
-export async function submitOrder(raw: unknown): Promise<PlaceState> {
-  // `.strict()` — a payload carrying a price does not merely get ignored, it
-  // fails to parse. The client cannot dictate an amount.
-  const parsed = placeOrderSchema.safeParse(raw);
+export interface SavedAddress {
+  id: string;
+  label: string | null;
+  recipientName: string;
+  line1: string;
+  line2: string | null;
+  area: string;
+  city: string;
+  postcode: string | null;
+}
+
+/**
+ * The signed-in customer's saved addresses, for one-tap prefill. Guests get
+ * an empty list; the query is always scoped to the session's own customer.
+ */
+export async function checkoutSavedAddresses(): Promise<SavedAddress[]> {
+  const customer = await getCurrentCustomer();
+  if (!customer) return [];
+  const rows = await listAddresses(getDb(), customer.customerId);
+  return rows.map((r) => ({
+    id: r.id,
+    label: r.label,
+    recipientName: r.recipientName,
+    line1: r.line1,
+    line2: r.line2,
+    area: r.area,
+    city: r.city,
+    postcode: r.postcode,
+  }));
+}
+
+const submitSchema = placeOrderSchema;
+export type SubmitOrderInput = z.infer<typeof submitSchema>;
+
+export type SubmitOrderResult =
+  | { ok: false; error: string }
+  | { ok: true; kind: "confirmed"; orderNumber: string; token: string }
+  | { ok: true; kind: "redirect"; url: string };
+
+export async function submitOrder(raw: unknown): Promise<SubmitOrderResult> {
+  const parsed = submitSchema.safeParse(raw);
   if (!parsed.success) {
-    return {
-      ok: false,
-      error: "Please check the details above and try again.",
-    };
+    return { ok: false, error: "Please review the highlighted details and try again." };
   }
+  const input = parsed.data;
+
+  const db = getDb();
+  const { ip } = await reqMeta();
+  const customer = await getCurrentCustomer();
+
+  const meta = {
+    ip,
+    customerId: customer?.customerId ?? null,
+    // A signed-in account created via phone-OTP whose phone matches the order
+    // has already proven this number; do not make them verify it twice.
+    trustPhone:
+      !!customer && normalisePhone(input.phone) === normalisePhone(customer.phone),
+  };
 
   try {
-    const placed = await placeOrder(getDb(), parsed.data, {
-      ip: await clientIp(),
-    });
-    return { ok: true, orderNumber: placed.orderNumber };
+    if (input.paymentMethod === "sslcommerz") {
+      const initiated = await initiatePrepaidOrder(db, input, meta);
+      return { ok: true, kind: "redirect", url: initiated.redirectUrl };
+    }
+
+    const order = await placeOrder(db, input, meta);
+    return {
+      ok: true,
+      kind: "confirmed",
+      orderNumber: order.orderNumber,
+      token: order.accessToken,
+    };
   } catch (err) {
-    if (err instanceof OrderError) return { ok: false, error: err.message };
-    if (err instanceof CheckoutError) return { ok: false, error: err.message };
-    if (err instanceof OutOfStockError) {
+    if (err instanceof OrderError || err instanceof CheckoutError) {
+      return { ok: false, error: err.message };
+    }
+    if (err instanceof PaymentError) {
       return {
         ok: false,
-        error: "One of your items just sold out. Please review your bag.",
+        error: "The payment service could not be reached. Nothing was charged — please try again.",
       };
     }
     throw err;

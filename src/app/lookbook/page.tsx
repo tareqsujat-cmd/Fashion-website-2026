@@ -1,124 +1,123 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Section from "@/components/ui/Section";
-import TextReveal from "@/components/ui/TextReveal";
 import Reveal from "@/components/ui/Reveal";
+import SectionHeading from "@/components/ui/SectionHeading";
 import Button from "@/components/ui/Button";
-import ParallaxImage from "@/components/ui/ParallaxImage";
-import { img } from "@/lib/utils";
-import { cn } from "@/lib/utils";
+import { nightwear, streetwear, studio, shot } from "@/lib/lookbook";
 
 export const metadata: Metadata = {
-  title: "The Lookbook — Autumn / Winter",
+  title: "The Lookbook",
   description:
-    "The Tareq and Co Autumn/Winter lookbook — an editorial study in monochrome tailoring, cashmere layers and quiet luxury.",
+    "The season's photography from Tareq & Co — shot on location and in studio, printed as it left the darkroom.",
 };
 
-const LOOKS = [
-  { id: "01", name: "Nocturne", text: "Obsidian wool tailoring for after dark.", seed: "lb-1", tall: true },
-  { id: "02", name: "Atelier Light", text: "Winter whites in featherweight cashmere.", seed: "lb-2", tall: false },
-  { id: "03", name: "Boulevard", text: "City outerwear in camel and charcoal.", seed: "lb-3", tall: false },
-  { id: "04", name: "Maison Rouge", text: "A statement of bordeaux and brass.", seed: "lb-4", tall: true },
-  { id: "05", name: "Horizon", text: "Relaxed silhouettes for slow mornings.", seed: "lb-5", tall: false },
-  { id: "06", name: "Eclipse", text: "Sculptural coats that command a room.", seed: "lb-6", tall: false },
-];
-
+/**
+ * The lookbook, in two acts — because the shoot has two halves and they are
+ * lit nothing alike. The location work is dark and environmental: it gets
+ * full-width plates on walnut. The studio work is bright and high-key: it
+ * gets a clean gallery grid on linen. Treating both the same is how a
+ * lookbook turns into a contact sheet.
+ */
 export default function LookbookPage() {
+  const act1 = [...streetwear, ...nightwear];
+
   return (
-    <>
-      {/* Hero */}
-      <section className="relative flex min-h-[80vh] items-end overflow-hidden">
-        <ParallaxImage
-          src={img("lb-hero", 1600, 1100)}
-          alt="Autumn Winter campaign"
-          className="absolute inset-0"
+    <div className="pt-24 md:pt-28">
+      {/* Opening */}
+      <header className="container-luxe pb-10 pt-16 md:pt-24">
+        <p className="font-sans-luxe text-[10px] uppercase tracking-luxe text-gold">
+          Autumn — Winter
+        </p>
+        <div aria-hidden className="gold-rule mt-5 w-24" />
+        <h1 className="mt-7 max-w-3xl font-display text-5xl font-light leading-[1.05] text-cream md:text-7xl">
+          The Lookbook
+        </h1>
+        <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-mist">
+          Eighteen garments, photographed twice over — once in the city that
+          wears them, once under studio glass.
+        </p>
+      </header>
+
+      {/* Act I — on location, walnut walls */}
+      <section className="cv-auto container-luxe pb-24 pt-10 md:pb-32">
+        <SectionHeading
+          align="left"
+          eyebrow="Act I"
+          title="On location"
+          lede="Rooftops and side streets, after the light goes amber."
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-noir via-noir/30 to-noir/40" />
-        <div className="container-luxe relative z-10 pb-16">
-          <span className="font-sans-luxe text-[11px] uppercase tracking-luxe text-gold">
-            Autumn / Winter — The Lookbook
-          </span>
-          <TextReveal
-            as="h1"
-            text="A Study in Shadow & Light"
-            className="mt-4 max-w-4xl font-display text-5xl leading-[1.02] text-cream md:text-8xl"
-          />
-        </div>
-      </section>
-
-      <Section>
-        <Reveal>
-          <p className="mx-auto max-w-2xl text-center text-pretty font-body text-lg leading-relaxed text-fog">
-            Six moods, one philosophy. The Autumn/Winter collection explores the
-            tension between structure and softness — sculptural outerwear, fluid
-            knitwear, and the quiet confidence of monochrome.
-          </p>
-        </Reveal>
-      </Section>
-
-      {/* Editorial grid */}
-      <Section className="pt-0">
-        <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
-          {LOOKS.map((look, i) => (
-            <Reveal
-              key={look.id}
-              direction={i % 2 === 0 ? "left" : "right"}
-              className={cn(look.tall && "md:row-span-2")}
-            >
-              <div className="group relative overflow-hidden rounded-3xl">
-                <div
-                  className={cn(
-                    "relative w-full",
-                    look.tall ? "aspect-[3/4] md:h-full" : "aspect-[4/5]",
-                  )}
-                >
-                  <Image
-                    src={img(look.seed, 900, look.tall ? 1300 : 1000)}
-                    alt={look.name}
-                    fill
-                    sizes="(max-width:768px) 100vw, 50vw"
-                    className="object-cover transition-transform duration-[1.2s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-noir/80 via-transparent to-transparent" />
-                </div>
-                <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between">
-                  <div>
-                    <span className="font-sans-luxe text-xs text-gold">
-                      Look {look.id}
-                    </span>
-                    <h3 className="font-display text-3xl text-cream md:text-4xl">
-                      {look.name}
-                    </h3>
-                    <p className="mt-1 max-w-xs text-sm text-fog">{look.text}</p>
-                  </div>
-                  <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full border border-cream/40 text-cream transition-colors group-hover:bg-cream group-hover:text-noir sm:grid">
-                    →
-                  </span>
-                </div>
-              </div>
+        <div className="mt-14 columns-1 gap-7 sm:columns-2 lg:columns-3 [&>*]:mb-7">
+          {act1.map((g, i) => (
+            <Reveal key={g.id} delay={(i % 3) * 0.07}>
+              <figure className="group relative overflow-hidden rounded-2xl bg-charcoal shadow-card">
+                <Image
+                  src={shot(g)}
+                  alt={g.name}
+                  width={g.w}
+                  height={g.h}
+                  sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+                  className="w-full object-cover transition-transform duration-1000 [transition-timing-function:var(--ease-luxe)] group-hover:scale-[1.04]"
+                />
+                <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-scrim/80 to-transparent p-6 pt-14">
+                  <p className="font-sans-luxe text-[9px] uppercase tracking-luxe text-gold-soft">
+                    Plate {String(g.id).padStart(2, "0")}
+                  </p>
+                  <p className="mt-1.5 font-display text-lg font-light text-ivory">{g.name}</p>
+                </figcaption>
+              </figure>
             </Reveal>
           ))}
         </div>
-      </Section>
+      </section>
 
-      {/* CTA */}
-      <Section>
-        <div className="rounded-[2.5rem] border border-gold/20 bg-gradient-to-br from-charcoal/70 to-noir px-6 py-20 text-center">
-          <TextReveal
-            as="h2"
-            text="Shop the collection"
-            className="mx-auto justify-center font-display text-4xl text-cream md:text-6xl"
+      {/* Act II — in studio, linen walls */}
+      <section className="cv-auto bg-linen py-24 text-sepia md:py-32">
+        <div className="container-luxe">
+          <SectionHeading
+            align="left"
+            tone="light"
+            eyebrow="Act II"
+            title="In studio"
+            lede="Seamless paper, hard light, nothing to hide behind."
           />
-          <p className="mx-auto mt-4 max-w-md text-sm text-mist">
-            Bring the campaign home. Every look is available to shop now.
-          </p>
-          <div className="mt-10 flex justify-center">
-            <Button href="/shop?tag=New" variant="gold" size="lg">
-              Shop new in
-            </Button>
+          <div className="mt-14 grid grid-cols-2 gap-5 md:grid-cols-3 md:gap-7">
+            {studio.map((g, i) => (
+              <Reveal key={g.id} delay={(i % 3) * 0.07}>
+                <figure className="group overflow-hidden rounded-2xl bg-parchment shadow-card">
+                  <div className="overflow-hidden">
+                    <Image
+                      src={shot(g)}
+                      alt={g.name}
+                      width={g.w}
+                      height={g.h}
+                      sizes="(min-width: 768px) 33vw, 50vw"
+                      className="w-full object-cover transition-transform duration-1000 [transition-timing-function:var(--ease-luxe)] group-hover:scale-[1.04]"
+                    />
+                  </div>
+                  <figcaption className="flex items-baseline justify-between px-5 py-4">
+                    <p className="font-display text-[16px] font-light text-sepia">{g.name}</p>
+                    <p className="font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-oak">
+                      {String(g.id).padStart(2, "0")}
+                    </p>
+                  </figcaption>
+                </figure>
+              </Reveal>
+            ))}
           </div>
         </div>
-      </Section>
-    </>
+      </section>
+
+      {/* Close */}
+      <div className="container-luxe py-24 text-center md:py-32">
+        <Reveal>
+          <p className="mx-auto max-w-xl font-display text-3xl font-light italic leading-snug text-pearl">
+            Photography ends where the fitting begins.
+          </p>
+          <div className="mt-10">
+            <Button href="/shop">Shop the Collection</Button>
+          </div>
+        </Reveal>
+      </div>
+    </div>
   );
 }

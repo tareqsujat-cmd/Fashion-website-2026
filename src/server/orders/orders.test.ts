@@ -15,10 +15,10 @@ import {
 import {
   OutOfStockError,
   commitStock,
-  releaseExpired,
   releaseStock,
   reserveStock,
 } from "./inventory-reservation";
+import { sweepExpiredOrders } from "./sweep";
 import {
   OtpError,
   OTP_MAX_ATTEMPTS,
@@ -483,14 +483,19 @@ describe("placeOrder", () => {
       .where(eq(inventory.variantId, variantId));
 
     const wayLater = new Date(Date.now() + 72 * 60 * 60 * 1000);
-    const swept = await releaseExpired(ctx.db, wayLater);
-    expect(swept).toContain(placed.orderId);
+    const swept = await sweepExpiredOrders(ctx.db, wayLater);
+    expect(swept.map((s) => s.orderId)).toContain(placed.orderId);
 
     const [freed] = await ctx.db
       .select({ reserved: inventory.reserved })
       .from(inventory)
       .where(eq(inventory.variantId, variantId));
     expect(freed!.reserved).toBeLessThan(held!.reserved);
+
+    // The order is cancelled too, not merely stripped of its stock — otherwise it
+    // would sit in the queue holding nothing and ship without decrementing.
+    const after = await getOrderByNumber(ctx.db, placed.orderNumber);
+    expect(after!.order.fulfillmentStatus).toBe("cancelled");
   });
 
   it("gives every order a unique, human-quotable number", async () => {

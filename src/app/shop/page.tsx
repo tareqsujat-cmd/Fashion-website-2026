@@ -1,52 +1,55 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import ShopClient from "@/components/shop/ShopClient";
-import type { Facets } from "@/components/shop/FilterPanel";
-import { getAllProducts, getPriceBounds } from "@/server/dal/catalog-public";
-import type { Category, ProductColor, ProductTag } from "@/lib/types";
+import type { Category, Product } from "@/lib/types";
+import { getAllProducts, getCategories } from "@/server/dal/catalog-public";
+import ShopClient from "./ShopClient";
 
 export const metadata: Metadata = {
-  title: "Shop the Collection",
+  title: "The Collection",
   description:
-    "Explore the full Tareq and Co collection — outerwear, tailoring, knitwear, footwear and accessories. Filter by category, size, colour and price.",
+    "The full Tareq & Co collection — outerwear, tailoring, knitwear and accessories, hand-finished in natural fibres.",
 };
 
 /**
- * Server Component. Reads Postgres, then hands the catalogue to the client
- * component that does the filtering.
- *
- * Nothing here touches cookies or headers, so the page is STILL statically
- * generated at build time — swapping the data source did not change the
- * rendering mode. `revalidate` regenerates it hourly, so an admin price change
- * reaches the shop without a redeploy.
+ * The collection page. The catalogue is fetched once at build time; every
+ * filter is applied client-side against that list, so the page stays fully
+ * static and filter links (/shop?category=Outerwear) cost nothing to follow.
  */
-export const revalidate = 3600;
+async function loadCatalogue(): Promise<{
+  products: Product[];
+  categories: Category[];
+}> {
+  try {
+    const [products, categories] = await Promise.all([
+      getAllProducts(),
+      getCategories(),
+    ]);
+    return { products, categories };
+  } catch {
+    return { products: [], categories: [] };
+  }
+}
 
 export default async function ShopPage() {
-  const [products, priceBounds] = await Promise.all([
-    getAllProducts(),
-    getPriceBounds(),
-  ]);
-
-  // Facets derived from what is actually in the catalogue, rather than a
-  // hardcoded list that can silently drift from reality.
-  const colorMap = new Map<string, ProductColor>();
-  for (const p of products) {
-    for (const c of p.colors) if (!colorMap.has(c.name)) colorMap.set(c.name, c);
-  }
-
-  const facets: Facets = {
-    categories: [...new Set(products.map((p) => p.category))].sort() as Category[],
-    tags: [...new Set(products.flatMap((p) => p.tags))].sort() as ProductTag[],
-    brands: [...new Set(products.map((p) => p.brand))].sort(),
-    colors: [...colorMap.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    sizes: [...new Set(products.flatMap((p) => p.sizes))],
-    priceBounds,
-  };
+  const { products, categories } = await loadCatalogue();
 
   return (
-    <Suspense fallback={<div className="container-luxe py-32" />}>
-      <ShopClient products={products} facets={facets} />
-    </Suspense>
+    <div className="pt-24 md:pt-28">
+      {/* Opening band */}
+      <header className="container-luxe pb-4 pt-16 md:pt-24">
+        <p className="font-sans-luxe text-[10px] uppercase tracking-luxe text-gold">
+          The House Catalogue
+        </p>
+        <div aria-hidden className="gold-rule mt-5 w-24" />
+        <h1 className="mt-7 max-w-3xl font-display text-5xl font-light leading-[1.05] text-cream md:text-7xl">
+          The Collection
+        </h1>
+        <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-mist">
+          Every piece the atelier currently holds. Cut in small numbers,
+          hand-finished, and priced for what they are — investments.
+        </p>
+      </header>
+
+      <ShopClient products={products} categories={categories} />
+    </div>
   );
 }

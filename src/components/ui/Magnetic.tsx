@@ -1,51 +1,65 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
-import { motion, useMotionValue, useSpring } from "motion/react";
-import { useHasFinePointer } from "@/hooks/useMediaQuery";
+import { useHasFinePointer, usePrefersReducedMotion } from "@/hooks/useMediaQuery";
 
-interface MagneticProps {
-  children: ReactNode;
-  className?: string;
-  strength?: number;
-}
-
-/** Wraps any element so it is magnetically drawn toward the cursor on hover. */
+/**
+ * Magnetic hover: the child leans a few pixels toward the hand while it is
+ * near, and settles back on the house curve when it leaves. Strength is
+ * deliberately capped — a button should incline, never chase.
+ *
+ * Touch devices and reduced motion get a plain passthrough.
+ */
 export default function Magnetic({
   children,
+  strength = 0.22,
   className,
-  strength = 0.35,
-}: MagneticProps) {
-  const ref = useRef<HTMLDivElement>(null);
+}: {
+  children: ReactNode;
+  /** Fraction of the pointer's offset from centre applied, clamped to 8px. */
+  strength?: number;
+  className?: string;
+}) {
   const fine = useHasFinePointer();
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const sx = useSpring(x, { stiffness: 220, damping: 18, mass: 0.4 });
-  const sy = useSpring(y, { stiffness: 220, damping: 18, mass: 0.4 });
+  const reduced = usePrefersReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+  const raf = useRef(0);
 
-  const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!fine || !ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const relX = e.clientX - (rect.left + rect.width / 2);
-    const relY = e.clientY - (rect.top + rect.height / 2);
-    x.set(relX * strength);
-    y.set(relY * strength);
+  if (!fine || reduced) {
+    return <div className={className}>{children}</div>;
+  }
+
+  const onMove = (e: React.PointerEvent) => {
+    const el = ref.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const dx = (e.clientX - rect.left - rect.width / 2) * strength;
+    const dy = (e.clientY - rect.top - rect.height / 2) * strength;
+    const cx = Math.max(-8, Math.min(8, dx));
+    const cy = Math.max(-8, Math.min(8, dy));
+    cancelAnimationFrame(raf.current);
+    raf.current = requestAnimationFrame(() => {
+      el.style.transition = "transform 0.15s ease-out";
+      el.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+    });
   };
 
-  const reset = () => {
-    x.set(0);
-    y.set(0);
+  const onLeave = () => {
+    const el = ref.current;
+    if (!el) return;
+    cancelAnimationFrame(raf.current);
+    el.style.transition = "transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)";
+    el.style.transform = "translate3d(0, 0, 0)";
   };
 
   return (
-    <motion.div
+    <div
       ref={ref}
-      className={className}
-      style={{ x: sx, y: sy }}
-      onMouseMove={handleMove}
-      onMouseLeave={reset}
+      onPointerMove={onMove}
+      onPointerLeave={onLeave}
+      className={className ? `inline-block ${className}` : "inline-block"}
     >
       {children}
-    </motion.div>
+    </div>
   );
 }

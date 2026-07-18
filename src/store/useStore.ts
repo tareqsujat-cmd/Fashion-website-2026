@@ -29,18 +29,24 @@ export const useCart = create<CartState>()(
       add: (line, quantity = 1) =>
         set((state) => {
           const id = `${line.productId}-${line.size}-${line.color}`;
+          // Ceiling: real stock when known, and never above the server's
+          // per-line maximum (10). The drawer must not invite quantities
+          // checkout will refuse.
+          const cap = Math.min(line.available ?? 10, 10);
           const existing = state.lines.find((l) => l.id === id);
           if (existing) {
             return {
               isOpen: true,
               lines: state.lines.map((l) =>
-                l.id === id ? { ...l, quantity: l.quantity + quantity } : l,
+                l.id === id
+                  ? { ...l, quantity: Math.min(l.quantity + quantity, cap) }
+                  : l,
               ),
             };
           }
           return {
             isOpen: true,
-            lines: [...state.lines, { ...line, id, quantity }],
+            lines: [...state.lines, { ...line, id, quantity: Math.min(quantity, cap) }],
           };
         }),
       remove: (id) =>
@@ -48,7 +54,11 @@ export const useCart = create<CartState>()(
       setQuantity: (id, quantity) =>
         set((state) => ({
           lines: state.lines
-            .map((l) => (l.id === id ? { ...l, quantity } : l))
+            .map((l) =>
+              l.id === id
+                ? { ...l, quantity: Math.min(quantity, Math.min(l.available ?? 10, 10)) }
+                : l,
+            )
             .filter((l) => l.quantity > 0),
         })),
       clear: () => set({ lines: [] }),
@@ -110,21 +120,36 @@ export const useWishlist = create<WishlistState>()(
 /* ============================================================
    Recently viewed
    ============================================================ */
+
+/**
+ * Snapshot, not just an id: the rail renders straight from localStorage
+ * with no server round-trip, the same way the cart carries its lines.
+ * v3 — the id-only v2 could not be rendered without refetching.
+ */
+export interface RecentItem {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  image: string;
+  price: number;
+}
+
 interface RecentState {
-  ids: string[];
-  push: (id: string) => void;
+  items: RecentItem[];
+  push: (item: RecentItem) => void;
 }
 
 export const useRecentlyViewed = create<RecentState>()(
   persist(
     (set) => ({
-      ids: [],
-      push: (id) =>
+      items: [],
+      push: (item) =>
         set((state) => ({
-          ids: [id, ...state.ids.filter((x) => x !== id)].slice(0, 8),
+          items: [item, ...state.items.filter((x) => x.id !== item.id)].slice(0, 8),
         })),
     }),
-    { name: "tc-recent-v2", storage: createJSONStorage(() => localStorage) },
+    { name: "tc-recent-v3", storage: createJSONStorage(() => localStorage) },
   ),
 );
 

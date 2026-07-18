@@ -1,71 +1,64 @@
-import Hero from "@/components/sections/Hero";
-import Brands from "@/components/sections/Brands";
-import FeaturedCollection from "@/components/sections/FeaturedCollection";
-import ProductRail from "@/components/sections/ProductRail";
-import Categories from "@/components/sections/Categories";
-import EditorialBanner from "@/components/sections/EditorialBanner";
-import BrandStory from "@/components/sections/BrandStory";
-import LookbookTeaser from "@/components/sections/LookbookTeaser";
-import BestSellers from "@/components/sections/BestSellers";
-import Stats from "@/components/sections/Stats";
-import Reviews from "@/components/sections/Reviews";
-import InstagramGallery from "@/components/sections/InstagramGallery";
-import NewsletterCTA from "@/components/sections/NewsletterCTA";
-import RecentlyViewed from "@/components/sections/RecentlyViewed";
-import LiquidCouture from "@/components/backgrounds/LiquidCouture";
-import {
-  getAllProducts,
-  getByTag,
-  getFeatured,
-} from "@/server/dal/catalog-public";
+import type { Product } from "@/lib/types";
+import { SITE } from "@/lib/constants";
+import { getAllProducts } from "@/server/dal/catalog-public";
+import Hero from "@/components/home/Hero";
+import Edits from "@/components/home/Edits";
+import Showcase from "@/components/home/Showcase";
+import Story from "@/components/home/Story";
+import Testimonials from "@/components/home/Testimonials";
+import Gallery from "@/components/home/Gallery";
+import Invitation from "@/components/home/Invitation";
 
-/** Hourly ISR: an admin price change reaches the homepage without a redeploy. */
-export const revalidate = 3600;
+/**
+ * The homepage: seven rooms, walked in order.
+ *
+ *   Hero → the Edits → the season's Selection → the House (light room) →
+ *   voices → the Gallery → an invitation → (footer).
+ *
+ * Product data comes from Postgres at build time. If the database is
+ * unreachable the page still ships — the Selection simply does not hang,
+ * because a broken shop window is worse than a smaller one.
+ */
+async function loadProducts(): Promise<Product[]> {
+  try {
+    return await getAllProducts();
+  } catch {
+    return [];
+  }
+}
 
 export default async function Home() {
-  const [newArrivals, trending, bestSellers, featured, allProducts] =
-    await Promise.all([
-      getByTag("New"),
-      getByTag("Trending"),
-      getByTag("Bestseller", 4),
-      getFeatured(4),
-      getAllProducts(),
-    ]);
+  const products = await loadProducts();
+  const featured = products.filter((p) => p.featured);
+  const selection = (featured.length >= 5 ? featured : products).slice(0, 5);
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE.name,
+    url: SITE.url,
+    description: SITE.description,
+    email: SITE.email,
+    telephone: SITE.phone,
+  };
 
   return (
     <>
-      {/* Homepage-only signature background — original liquid-glass WebGL field
-          (covers the global CSS backdrop here). */}
-      <LiquidCouture />
-      <Hero />
-      <Brands />
-      <FeaturedCollection featured={featured} />
-      <ProductRail
-        id="new-arrivals"
-        eyebrow="Just Landed"
-        title="New Arrivals"
-        description="The latest additions to the house — fresh from the atelier."
-        products={newArrivals}
-        cta={{ label: "Shop new in", href: "/shop?tag=New" }}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Categories />
-      <ProductRail
-        id="trending"
-        eyebrow="In Demand"
-        title="Trending Now"
-        description="The pieces capturing attention this season."
-        products={trending}
-        cta={{ label: "Shop trending", href: "/shop?tag=Trending" }}
-      />
-      <EditorialBanner />
-      <BrandStory />
-      <BestSellers products={bestSellers} />
-      <LookbookTeaser />
-      <Stats />
-      <Reviews />
-      <RecentlyViewed catalogue={allProducts} />
-      <InstagramGallery />
-      <NewsletterCTA />
+      {/* The sections are children of Hero: its veil holds them stationary
+          while the film dissolves, revealing the page that was always
+          beneath. */}
+      <Hero>
+        <Edits />
+        <Showcase products={selection} />
+        <Story />
+        <Testimonials />
+        <Gallery />
+        <Invitation />
+      </Hero>
     </>
   );
 }

@@ -77,9 +77,33 @@ export const NAV_ITEMS: NavItem[] = [
       seed: "mega-feature",
     },
   },
+  {
+    label: "Collections",
+    href: "/shop",
+    columns: [
+      {
+        title: "The Edits",
+        links: [
+          { label: "New Arrivals", href: "/shop?tag=New" },
+          { label: "Bestsellers", href: "/shop?tag=Bestseller" },
+          { label: "Limited Edition", href: "/shop?tag=Limited" },
+          { label: "The Sale", href: "/shop?tag=Sale" },
+        ],
+      },
+      {
+        title: "By Category",
+        links: [
+          { label: "Outerwear", href: "/shop?category=Outerwear" },
+          { label: "Knitwear", href: "/shop?category=Knitwear" },
+          { label: "Denim", href: "/shop?category=Denim" },
+          { label: "Footwear", href: "/shop?category=Footwear" },
+        ],
+      },
+    ],
+  },
+  { label: "New Arrivals", href: "/shop?tag=New" },
   { label: "Lookbook", href: "/lookbook" },
-  { label: "Collections", href: "/shop?tag=New" },
-  { label: "Atelier", href: "/about" },
+  { label: "About", href: "/about" },
   { label: "Contact", href: "/contact" },
 ];
 

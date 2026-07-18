@@ -40,6 +40,7 @@ import { productVariants } from "./catalog";
  */
 
 export const fulfillmentStatusEnum = pgEnum("fulfillment_status", [
+  "awaiting_payment", // online prepayment in flight; stock held during redirect
   "pending_verification", // placed; awaiting the confirmation call
   "verified", // customer confirmed; stock reserved
   "processing",
@@ -64,7 +65,8 @@ export const paymentStatusEnum = pgEnum("payment_status", [
 
 export const paymentMethodEnum = pgEnum("payment_method", [
   "cod",
-  "bkash",
+  "sslcommerz", // online prepayment aggregator: bKash/Nagad/Rocket/card/bank
+  "bkash", // reserved for a possible future direct-bKash provider
   "bank_transfer",
 ]);
 
@@ -115,6 +117,12 @@ export const orders = pgTable(
 
     /** Anti-fraud: the phone must be OTP-verified before an order is accepted. */
     phoneVerified: integer("phone_verified").notNull().default(0),
+
+    // Unguessable capability token for the confirmation page. Order NUMBERS are
+    // sequential (TC-YYMMDD-NNNN) and therefore guessable, so the number alone
+    // must never grant access to a stranger's name/phone/address. A guest views
+    // their order via this token; a signed-in customer via ownership.
+    accessToken: text("access_token"),
 
     verifiedAt: timestamp("verified_at", { withTimezone: true }),
     verifiedBy: uuid("verified_by").references(() => adminUsers.id, {
@@ -268,4 +276,40 @@ export const payments = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("payments_order_idx").on(t.orderId)],
+);
+
+/**
+ * Every message we sent a customer about an order.
+ *
+ * Recorded even when delivery FAILS, and the exact body is stored. When a
+ * customer says "nobody told me it shipped", support needs to answer from
+ * evidence rather than assumption — and a failed send is precisely the case you
+ * most need a record of.
+ *
+ * Also the guard against double-texting: one row per (order, event).
+ */
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    channel: text("channel").notNull().default("sms"),
+    /** order_received | order_confirmed | order_shipped | order_cancelled */
+    event: text("event").notNull(),
+    recipient: text("recipient").notNull(),
+    /** The message as actually sent. */
+    body: text("body").notNull(),
+    status: text("status").notNull(), // sent | failed
+    providerRef: text("provider_ref"),
+    error: text("error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("notifications_order_idx").on(t.orderId, t.createdAt),
+    // One notification per event per order — a retried transition cannot text
+    // the customer twice about the same thing.
+    uniqueIndex("notifications_order_event_key").on(t.orderId, t.event),
+  ],
 );

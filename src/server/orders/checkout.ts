@@ -5,8 +5,14 @@ import { orderEvents, orderItems, orders } from "../db/orders";
 import { writeAudit } from "../audit/log";
 import { CheckoutError, checkoutCartSchema, priceCart } from "./pricing";
 import type { CheckoutLine } from "./pricing";
-import { reserveStock } from "./inventory-reservation";
+import {
+  COD_RESERVATION_TTL_MS,
+  PREPAID_RESERVATION_TTL_MS,
+  reserveStock,
+} from "./inventory-reservation";
 import { isPhoneVerified, normalisePhone } from "./phone-otp";
+import { newOrderAccessToken } from "./access";
+import { notifyOrder } from "../notifications/order-sms";
 
 /**
  * Place an order.
@@ -50,7 +56,9 @@ export const placeOrderSchema = z
     email: z.email().optional().or(z.literal("")),
     address: shippingAddressSchema,
     couponCode: z.string().trim().max(40).optional(),
-    paymentMethod: z.literal("cod"), // bKash / bank transfer land in Phase 3
+    // "cod" is postpaid (money at the door); "sslcommerz" is prepaid online and
+    // sends the customer through the gateway before the order joins the queue.
+    paymentMethod: z.enum(["cod", "sslcommerz"]),
   })
   .strict();
 
@@ -61,6 +69,12 @@ export interface PlacedOrder {
   orderNumber: string;
   totalMinor: number;
   codAmountMinor: number;
+  paymentMethod: "cod" | "sslcommerz";
+  paymentTiming: "prepaid" | "postpaid";
+  /** Prepaid orders start here and must be paid before joining the queue. */
+  fulfillmentStatus: "pending_verification" | "awaiting_payment";
+  /** Unguessable token that lets a guest view this order's confirmation page. */
+  accessToken: string;
   /** Flagged for closer scrutiny on the confirmation call. Never a block. */
   highValue: boolean;
 }
@@ -92,7 +106,17 @@ async function nextOrderNumber(db: Db, now: Date): Promise<string> {
 export async function placeOrder(
   db: Db,
   input: PlaceOrderInput,
-  meta: { ip?: string | null; customerId?: string | null } = {},
+  meta: {
+    ip?: string | null;
+    customerId?: string | null;
+    /**
+     * The caller has already proven this phone by other means — specifically, a
+     * signed-in customer whose account was itself created by phone-OTP and whose
+     * session phone matches this order. Only ever set server-side; never derived
+     * from anything the browser sent.
+     */
+    trustPhone?: boolean;
+  } = {},
   now: Date = new Date(),
 ): Promise<PlacedOrder> {
   const phone = normalisePhone(input.phone);
@@ -106,7 +130,8 @@ export async function placeOrder(
   });
 
   // ── The phone must be proven before we agree to send anyone a garment. ──
-  if (!(await isPhoneVerified(db, phone, 30 * 60 * 1000, now))) {
+  // A logged-in customer (meta.trustPhone) is already proven by their session.
+  if (!meta.trustPhone && !(await isPhoneVerified(db, phone, 30 * 60 * 1000, now))) {
     throw new OrderError(
       "phone_not_verified",
       "Please verify your phone number before placing the order.",
@@ -118,6 +143,17 @@ export async function placeOrder(
   // call — not by refusing to sell the customer a coat.
 
   const orderNumber = await nextOrderNumber(db, now);
+  const accessToken = newOrderAccessToken();
+
+  // Payment method decides the order's OPENING state. COD joins the confirmation
+  // queue immediately and owes the full amount at the door. An online order is
+  // parked in `awaiting_payment` — stock held — until the gateway callback says
+  // the money cleared; only then does it join the same queue.
+  const prepaid = input.paymentMethod === "sslcommerz";
+  const openingStatus = prepaid ? "awaiting_payment" : "pending_verification";
+  const openingNote = prepaid
+    ? "Order created. Awaiting online payment."
+    : "Order placed. Awaiting confirmation call.";
 
   // ── One transaction: order + items + reservation, or nothing at all. ──
   const result = await db.transaction(async (tx) => {
@@ -129,19 +165,22 @@ export async function placeOrder(
         customerName: input.name,
         customerPhone: phone,
         customerEmail: input.email || null,
-        fulfillmentStatus: "pending_verification",
+        fulfillmentStatus: openingStatus,
         paymentStatus: "due",
-        paymentMethod: "cod",
-        paymentTiming: "postpaid",
+        paymentMethod: input.paymentMethod,
+        paymentTiming: prepaid ? "prepaid" : "postpaid",
         subtotalMinor: cart.subtotalMinor,
         discountMinor: cart.discountMinor,
         shippingMinor: cart.shippingMinor,
         totalMinor: cart.totalMinor,
-        codAmountMinor: cart.totalMinor, // nothing paid in advance
-        advancePaidMinor: 0,
+        // Prepaid owes nothing at the door once paid; until then codAmount is
+        // moot because the order cannot ship while `awaiting_payment`.
+        codAmountMinor: prepaid ? 0 : cart.totalMinor,
+        advancePaidMinor: 0, // set when the payment actually clears
         couponCode: cart.couponCode,
         shippingAddress: input.address,
         phoneVerified: 1,
+        accessToken,
         placedAt: now,
         updatedAt: now,
         ip: meta.ip ?? null,
@@ -169,18 +208,23 @@ export async function placeOrder(
 
     // Atomic, condition-inside-the-write. Throws OutOfStockError if someone
     // took the last one between pricing and here — and the transaction unwinds.
+    //
+    // An online order holds stock only for the length of the payment session; a
+    // COD order holds it for the confirmation-call window. Abandoned orders in
+    // either state are swept (see ./sweep.ts).
     await reserveStock(
       tx as unknown as Db,
       orderId,
       cart.lines.map((l) => ({ variantId: l.variantId, quantity: l.quantity })),
       now,
+      prepaid ? PREPAID_RESERVATION_TTL_MS : COD_RESERVATION_TTL_MS,
     );
 
     await tx.insert(orderEvents).values({
       orderId,
       actorType: "customer",
-      toStatus: "pending_verification",
-      note: "Order placed. Awaiting confirmation call.",
+      toStatus: openingStatus,
+      note: openingNote,
       createdAt: now,
     });
 
@@ -196,17 +240,30 @@ export async function placeOrder(
       orderNumber,
       totalMinor: cart.totalMinor,
       items: cart.lines.length,
-      paymentMethod: "cod",
+      paymentMethod: input.paymentMethod,
+      openingStatus,
       highValue: cart.highValue,
     },
     ip: meta.ip ?? null,
   });
 
+  // Tell the customer we have their order. AFTER the transaction — a network
+  // call inside it would hold a database lock open for the length of an SMS.
+  // Only for COD: an online order is not really "placed" until it is paid, so
+  // its notification is sent by settlePrepaidOrder instead.
+  if (!prepaid) {
+    await notifyOrder(db, result.orderId, "order_received", now);
+  }
+
   return {
     orderId: result.orderId,
     orderNumber: result.orderNumber,
     totalMinor: cart.totalMinor,
-    codAmountMinor: cart.totalMinor,
+    codAmountMinor: prepaid ? 0 : cart.totalMinor,
+    paymentMethod: input.paymentMethod,
+    paymentTiming: prepaid ? "prepaid" : "postpaid",
+    fulfillmentStatus: openingStatus,
+    accessToken,
     highValue: cart.highValue,
   };
 }

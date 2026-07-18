@@ -27,8 +27,24 @@ import { inventoryReservations } from "../db/orders";
  * CHECK (reserved <= on_hand), so even a hand-written query cannot oversell.
  */
 
-/** How long an unverified COD order may hold stock before it is released. */
-export const RESERVATION_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
+/**
+ * How long an unconfirmed order may hold stock.
+ *
+ * The two numbers are deliberately different, because the two situations are:
+ *
+ *  - PREPAID: the customer is sitting on the gateway's payment page. That session
+ *    lasts minutes. If they abandon it, holding the last coat for two days is
+ *    absurd — the item goes back on the shelf almost immediately.
+ *
+ *  - COD: the order is in our confirmation queue waiting for a human to ring the
+ *    customer. That is OUR work to do, so the window is generous. But it is not
+ *    infinite: one unreachable customer must not hold the last coat hostage.
+ */
+export const PREPAID_RESERVATION_TTL_MS = 30 * 60 * 1000; // 30 minutes
+export const COD_RESERVATION_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
+
+/** Back-compat alias: the COD window is the default. */
+export const RESERVATION_TTL_MS = COD_RESERVATION_TTL_MS;
 
 export class OutOfStockError extends Error {
   readonly variantId: string;
@@ -53,8 +69,9 @@ export async function reserveStock(
   orderId: string,
   items: ReservationRequest[],
   now: Date = new Date(),
+  ttlMs: number = COD_RESERVATION_TTL_MS,
 ): Promise<void> {
-  const expiresAt = new Date(now.getTime() + RESERVATION_TTL_MS);
+  const expiresAt = new Date(now.getTime() + ttlMs);
 
   for (const item of items) {
     // The condition is part of the write. This is the whole point.
@@ -175,27 +192,13 @@ export async function commitStock(
 }
 
 /**
- * Sweep expired reservations. A COD order nobody can reach must eventually give
- * its stock back, or one unreachable customer holds the last coat hostage.
- * Intended to run on a schedule (Vercel Cron).
+ * Expiry sweeping lives in ./sweep.ts — NOT here.
+ *
+ * There was once a `releaseExpired` in this file that freed stock for any
+ * expired reservation, whatever state its order was in, and left the order
+ * untouched. That is unsafe twice over: it would strip stock from an order an
+ * admin had already verified and packed, and an order left in a reserving state
+ * with no reservation ships without ever decrementing on_hand. Expiry must
+ * cancel the order and free the stock together, and only for orders nobody has
+ * confirmed. See sweepExpiredOrders().
  */
-export async function releaseExpired(
-  db: Db,
-  now: Date = new Date(),
-): Promise<string[]> {
-  const expired = await db
-    .select({ orderId: inventoryReservations.orderId })
-    .from(inventoryReservations)
-    .where(
-      and(
-        isNull(inventoryReservations.releasedAt),
-        sql`${inventoryReservations.expiresAt} < ${now}`,
-      ),
-    );
-
-  const orderIds = [...new Set(expired.map((e) => e.orderId))];
-  for (const orderId of orderIds) {
-    await releaseStock(db, orderId, now);
-  }
-  return orderIds;
-}

@@ -5,6 +5,7 @@ import { getOrderDetail } from "@/server/dal/orders";
 import { formatBdt } from "@/lib/money";
 import { allowedEvents } from "@/server/orders/state-machine";
 import type { FulfillmentStatus } from "@/server/orders/state-machine";
+import { Badge, fulfilmentMeta, paymentMeta } from "@/components/dash";
 import AdminHeader from "../../AdminHeader";
 import OrderActions from "./OrderActions";
 
@@ -25,7 +26,7 @@ export default async function AdminOrderPage({
   const detail = await getOrderDetail(db, principal, orderNumber);
   if (!detail) notFound();
 
-  const { order, items, events, highValue } = detail;
+  const { order, items, events, messages, highValue } = detail;
   const status = order.fulfillmentStatus as FulfillmentStatus;
   const address = order.shippingAddress as {
     line1: string;
@@ -49,13 +50,12 @@ export default async function AdminOrderPage({
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-2xl text-cream">{order.orderNumber}</h1>
-            <span className="rounded-full border border-white/20 bg-white/5 px-3 py-1 font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-cream">
-              {status.replace(/_/g, " ")}
-            </span>
+            {/* The SAME words the customer sees on their own order page. */}
+            <Badge tone={fulfilmentMeta(status).tone} title={fulfilmentMeta(status).hint}>
+              {fulfilmentMeta(status).label}
+            </Badge>
             {highValue && (
-              <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-gold">
-                High value — check carefully
-              </span>
+              <Badge tone="gold">High value — check carefully</Badge>
             )}
           </div>
           <p className="mt-2 text-[11px] text-ash">
@@ -69,12 +69,20 @@ export default async function AdminOrderPage({
 
         <div className="text-right">
           <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-            Cash to collect
+            {order.paymentStatus === "paid" ? "Paid online" : "Cash to collect"}
           </p>
-          <p className="mt-1 font-display text-3xl text-cream">
-            {formatBdt(order.codAmountMinor)}
+          <p className="dash-num mt-1 font-display text-3xl text-cream">
+            {formatBdt(
+              order.paymentStatus === "paid"
+                ? order.totalMinor
+                : order.codAmountMinor,
+            )}
           </p>
-          <p className="text-[10px] text-ash">payment: {order.paymentStatus}</p>
+          <p className="mt-2 flex justify-end">
+            <Badge tone={paymentMeta(order.paymentStatus).tone}>
+              {paymentMeta(order.paymentStatus).label}
+            </Badge>
+          </p>
         </div>
       </div>
 
@@ -110,7 +118,7 @@ export default async function AdminOrderPage({
           </section>
 
           {/* Items */}
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+          <section className="dash-surface rounded-2xl p-7">
             <h2 className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
               Items ({items.length})
             </h2>
@@ -170,7 +178,7 @@ export default async function AdminOrderPage({
 
         {/* ── Right: who and where ── */}
         <div className="flex flex-col gap-6">
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+          <section className="dash-surface rounded-2xl p-7">
             <h2 className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
               Customer
             </h2>
@@ -191,7 +199,7 @@ export default async function AdminOrderPage({
             </p>
           </section>
 
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+          <section className="dash-surface rounded-2xl p-7">
             <h2 className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
               Delivering to
             </h2>
@@ -208,7 +216,7 @@ export default async function AdminOrderPage({
           </section>
 
           {/* Timeline */}
-          <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+          <section className="dash-surface rounded-2xl p-7">
             <h2 className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
               Timeline
             </h2>
@@ -235,6 +243,52 @@ export default async function AdminOrderPage({
                 </li>
               ))}
             </ol>
+          </section>
+
+          {/* What we told the customer — and whether it actually reached them. */}
+          <section className="dash-surface rounded-2xl p-7">
+            <h2 className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
+              Messages sent
+            </h2>
+            {messages.length === 0 ? (
+              <p className="mt-4 text-[11px] text-ash">
+                No messages sent for this order yet.
+              </p>
+            ) : (
+              <ul className="mt-5 flex flex-col gap-4">
+                {messages.map((m) => (
+                  <li key={m.id} className="border-l border-white/10 pl-4">
+                    <p className="flex items-center gap-2 text-xs text-cream">
+                      {m.event.replace(/_/g, " ")}
+                      <span
+                        className={
+                          m.status === "sent"
+                            ? "text-[10px] uppercase tracking-wide-luxe text-gold"
+                            : "text-[10px] uppercase tracking-wide-luxe text-bordeaux-soft"
+                        }
+                      >
+                        {m.status}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-[10px] text-ash">
+                      {m.channel} → {m.recipient} ·{" "}
+                      {new Date(m.createdAt).toLocaleString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </p>
+                    <p className="mt-1 text-[11px] italic text-fog">{m.body}</p>
+                    {m.error && (
+                      <p className="mt-1 text-[10px] text-bordeaux-soft">
+                        Failed: {m.error}
+                      </p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       </div>

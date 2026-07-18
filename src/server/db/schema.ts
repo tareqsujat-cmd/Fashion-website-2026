@@ -142,15 +142,19 @@ export const customers = pgTable(
   "customers",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    email: text("email").notNull(),
-    // Nullable: guest checkout creates a customer row with no credentials.
+
+    // Phone is the IDENTITY. Accounts are phone-OTP passwordless: the verified
+    // Bangladeshi mobile number is how a customer signs in and how their past
+    // guest orders are linked to them. So it is NOT NULL and unique.
+    phone: text("phone").notNull(),
+    phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
+
+    // Email is optional — many customers here have none, and login never needs
+    // it. Kept unique (Postgres allows many NULLs in a unique index).
+    email: text("email"),
+    // Reserved for a possible future password path; unused by phone-OTP login.
     passwordHash: text("password_hash"),
     name: text("name"),
-
-    // Bangladesh COD: the verified phone number is the primary anti-fraud
-    // signal, so it is first-class rather than an address sub-field.
-    phone: text("phone"),
-    phoneVerifiedAt: timestamp("phone_verified_at", { withTimezone: true }),
 
     status: accountStatusEnum("status").notNull().default("active"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
@@ -159,9 +163,38 @@ export const customers = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex("customers_phone_key").on(t.phone),
     uniqueIndex("customers_email_key").on(t.email),
-    index("customers_phone_idx").on(t.phone),
   ],
+);
+
+/**
+ * Saved delivery addresses for a signed-in customer.
+ *
+ * These are conveniences for future checkouts. They are NOT the shipping address
+ * of any past order — that is snapshotted onto the order itself (see orders), so
+ * editing or deleting a saved address never rewrites where a courier was sent.
+ */
+export const customerAddresses = pgTable(
+  "customer_addresses",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    label: text("label"), // "Home", "Office" — optional
+    recipientName: text("recipient_name").notNull(),
+    phone: text("phone").notNull(),
+    line1: text("line1").notNull(),
+    line2: text("line2"),
+    area: text("area").notNull(), // thana / upazila
+    city: text("city").notNull(), // district
+    postcode: text("postcode"),
+    isDefault: integer("is_default").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("customer_addresses_customer_idx").on(t.customerId)],
 );
 
 export const customerSessions = pgTable(

@@ -2,6 +2,8 @@ import { createHash, randomInt } from "node:crypto";
 import { and, desc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { Db } from "../auth/seed";
 import { phoneVerifications } from "../db/orders";
+import { getSmsProvider } from "../sms/registry";
+import { otpMessage } from "../sms/messages";
 
 /**
  * Phone one-time passwords.
@@ -36,7 +38,8 @@ export class OtpError extends Error {
     | "invalid_phone"
     | "expired"
     | "too_many_attempts"
-    | "incorrect";
+    | "incorrect"
+    | "send_failed";
   constructor(code: OtpError["code"], message: string) {
     super(message);
     this.name = "OtpError";
@@ -74,7 +77,11 @@ export function generateCode(): string {
 
 export interface SentOtp {
   phone: string;
-  /** Returned ONLY so the caller can hand it to an SMS provider. Never logged. */
+  /**
+   * The plaintext code. sendOtp now dispatches the SMS itself, so this is
+   * returned only for the DEV echo (gated on NODE_ENV) that makes the flow
+   * testable without a real handset. Never logged in production.
+   */
   code: string;
   expiresAt: Date;
 }
@@ -139,6 +146,20 @@ export async function sendOtp(
     expiresAt,
     ip: opts.ip ?? null,
   });
+
+  // Actually deliver it. In dev/test this goes to the console provider (no
+  // network); with real credentials it goes to BulkSMSBD. A send failure is
+  // surfaced rather than swallowed — a customer who never receives the code must
+  // see an error, not a silent dead end. The stored row still counts toward the
+  // rate limit, which is the correct, conservative behaviour.
+  try {
+    await getSmsProvider().send(phone, otpMessage(code, Math.round(OTP_TTL_MS / 60000)));
+  } catch {
+    throw new OtpError(
+      "send_failed",
+      "We couldn't send the code just now. Please try again in a moment.",
+    );
+  }
 
   return { phone, code, expiresAt };
 }

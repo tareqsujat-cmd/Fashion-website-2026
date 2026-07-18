@@ -1,58 +1,106 @@
 import Link from "next/link";
+import { FiSearch, FiInbox } from "react-icons/fi";
 import { requireAdmin } from "@/server/auth/current";
 import { listOrders, orderStats } from "@/server/dal/orders";
 import { formatBdt } from "@/lib/money";
 import type { FulfillmentStatus } from "@/server/orders/state-machine";
+import {
+  Badge,
+  Card,
+  EmptyState,
+  PageHeader,
+  Stat,
+  TBody,
+  TD,
+  TH,
+  THead,
+  TR,
+  Table,
+  fulfilmentMeta,
+  paymentMeta,
+} from "@/components/dash";
 import AdminHeader from "../AdminHeader";
 
 /**
  * Orders, with the approval queue front and centre.
  *
- * `pending_verification` is the default view because that is the only list with
- * a deadline: every order in it is stock held hostage and a customer waiting for
- * a phone call.
+ * `pending_verification` is the only list with a deadline: every order in it is
+ * stock held hostage and a customer waiting for a phone call.
+ *
+ * Search and paging are a plain GET <form> and plain <a> links — no client
+ * JavaScript at all. The whole screen hydrates nothing.
  */
+
+const VALID: FulfillmentStatus[] = [
+  "awaiting_payment",
+  "pending_verification",
+  "verified",
+  "processing",
+  "packed",
+  "shipped",
+  "delivered",
+  "completed",
+  "cancelled",
+  "rejected",
+  "rto",
+];
+
 export default async function OrdersPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; q?: string; c?: string }>;
 }) {
   const { db, principal } = await requireAdmin();
   const sp = await searchParams;
 
-  const VALID: FulfillmentStatus[] = [
-    "pending_verification",
-    "verified",
-    "processing",
-    "packed",
-    "shipped",
-    "delivered",
-    "completed",
-    "cancelled",
-    "rejected",
-    "rto",
-  ];
   const status = VALID.includes(sp.status as FulfillmentStatus)
     ? (sp.status as FulfillmentStatus)
     : undefined;
+  const q = sp.q?.trim() || undefined;
 
-  const [rows, stats] = await Promise.all([
-    listOrders(db, principal, status ? { status } : {}),
+  // The cursor STACK lives in the URL, so Back works with keyset paging and the
+  // page stays shareable and refresh-safe. The last entry is where we are now.
+  const stack = (sp.c ?? "").split(",").filter(Boolean);
+  const cursor = stack[stack.length - 1];
+
+  const [page, stats] = await Promise.all([
+    listOrders(db, principal, {
+      ...(status ? { status } : {}),
+      ...(q ? { search: q } : {}),
+      ...(cursor ? { cursor } : {}),
+      limit: 25,
+    }),
     orderStats(db, principal),
   ]);
+
+  const href = (over: { status?: string; q?: string; c?: string[] }) => {
+    const p = new URLSearchParams();
+    const s = over.status ?? status;
+    const term = over.q ?? q;
+    const c = over.c ?? [];
+    if (s) p.set("status", s);
+    if (term) p.set("q", term);
+    if (c.length) p.set("c", c.join(","));
+    const s2 = p.toString();
+    return `/admin/orders${s2 ? `?${s2}` : ""}`;
+  };
 
   return (
     <>
       <AdminHeader db={db} principal={principal} />
 
-      <h1 className="font-display text-3xl text-cream">Orders</h1>
+      <PageHeader
+        title="Orders"
+        subtitle="Revenue counts money collected, not orders placed. A cash-on-delivery order that has not been delivered is a hope, not income."
+      />
 
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat
           label="Awaiting your call"
           value={String(stats.pending)}
-          sub={formatBdt(stats.pendingValueMinor) + " held"}
-          tone={stats.pending > 0 ? "warn" : "ok"}
+          sub={`${formatBdt(stats.pendingValueMinor)} held`}
+          tone={stats.pending > 0 ? "gold" : "neutral"}
+          href={href({ status: "pending_verification", c: [] })}
         />
         <Stat label="In progress" value={String(stats.active)} sub="verified → shipped" />
         <Stat label="Completed" value={String(stats.completed)} sub="delivered" />
@@ -60,139 +108,172 @@ export default async function OrdersPage({
           label="Revenue collected"
           value={formatBdt(stats.revenueMinor)}
           sub="cash actually received"
+          tone="positive"
         />
       </div>
 
-      <p className="mt-3 max-w-2xl text-[11px] leading-relaxed text-ash">
-        Revenue counts money <em>collected</em>, not orders placed. A cash-on-delivery
-        order that has not been delivered is a hope, not income — counting it
-        otherwise is how a business fools itself.
-      </p>
+      {/* Filters + search. A GET form: no JS, back/forward and refresh all work. */}
+      <div className="mt-8 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <nav className="flex flex-wrap gap-2" aria-label="Filter orders by status">
+          <Tab href={href({ status: "", c: [] })} active={!status}>
+            All
+          </Tab>
+          <Tab
+            href={href({ status: "pending_verification", c: [] })}
+            active={status === "pending_verification"}
+          >
+            Approval queue{stats.pending > 0 ? ` · ${stats.pending}` : ""}
+          </Tab>
+          <Tab href={href({ status: "verified", c: [] })} active={status === "verified"}>
+            Confirmed
+          </Tab>
+          <Tab href={href({ status: "shipped", c: [] })} active={status === "shipped"}>
+            Shipped
+          </Tab>
+          <Tab href={href({ status: "rto", c: [] })} active={status === "rto"}>
+            Refused
+          </Tab>
+        </nav>
 
-      <nav className="mt-8 flex flex-wrap gap-2" aria-label="Filter by status">
-        <Tab href="/admin/orders" active={!status}>
-          All
-        </Tab>
-        <Tab
-          href="/admin/orders?status=pending_verification"
-          active={status === "pending_verification"}
-        >
-          Approval queue{stats.pending > 0 ? ` (${stats.pending})` : ""}
-        </Tab>
-        <Tab href="/admin/orders?status=verified" active={status === "verified"}>
-          Verified
-        </Tab>
-        <Tab href="/admin/orders?status=shipped" active={status === "shipped"}>
-          Shipped
-        </Tab>
-        <Tab href="/admin/orders?status=rejected" active={status === "rejected"}>
-          Rejected
-        </Tab>
-      </nav>
-
-      <div className="mt-6 overflow-x-auto rounded-2xl border border-white/10">
-        <table className="w-full min-w-[860px] border-collapse text-left">
-          <caption className="sr-only">Orders</caption>
-          <thead>
-            <tr className="border-b border-white/10 bg-white/[0.03]">
-              <Th>Order</Th>
-              <Th>Customer</Th>
-              <Th className="text-right">Items</Th>
-              <Th className="text-right">Total</Th>
-              <Th>Status</Th>
-              <Th>Payment</Th>
-              <Th>Placed</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-5 py-14 text-center text-sm text-mist">
-                  {status === "pending_verification"
-                    ? "Nothing is waiting for a confirmation call."
-                    : "No orders yet."}
-                </td>
-              </tr>
-            )}
-
-            {rows.map((o) => (
-              <tr
-                key={o.id}
-                className="border-b border-white/5 last:border-0 hover:bg-white/[0.03]"
-              >
-                <td className="px-5 py-4">
-                  <Link
-                    href={`/admin/orders/${o.orderNumber}`}
-                    className="font-mono text-xs text-cream hover:text-gold"
-                  >
-                    {o.orderNumber}
-                  </Link>
-                  {o.highValue && (
-                    <p className="mt-1 inline-flex rounded-full border border-gold/40 bg-gold/10 px-2 py-0.5 font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-gold">
-                      High value
-                    </p>
-                  )}
-                </td>
-                <td className="px-5 py-4">
-                  <p className="text-sm text-cream">{o.customerName}</p>
-                  <p className="font-mono text-[10px] text-ash">{o.customerPhone}</p>
-                </td>
-                <td className="px-5 py-4 text-right font-mono text-sm text-mist">
-                  {o.itemCount}
-                </td>
-                <td className="px-5 py-4 text-right font-mono text-sm text-cream">
-                  {formatBdt(o.totalMinor)}
-                </td>
-                <td className="px-5 py-4">
-                  <StatusPill status={o.fulfillmentStatus} />
-                </td>
-                <td className="px-5 py-4">
-                  <span className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-                    {o.paymentStatus}
-                  </span>
-                </td>
-                <td className="px-5 py-4 text-[11px] text-ash">
-                  {new Date(o.placedAt).toLocaleString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <form method="GET" action="/admin/orders" className="flex items-center gap-2">
+          {status && <input type="hidden" name="status" value={status} />}
+          <label htmlFor="order-search" className="sr-only">
+            Search orders by number, name or phone
+          </label>
+          <div className="relative">
+            <FiSearch
+              aria-hidden
+              size={14}
+              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ash"
+            />
+            <input
+              id="order-search"
+              name="q"
+              defaultValue={q ?? ""}
+              placeholder="Order, name or phone"
+              className="w-full rounded-full border border-white/12 bg-white/[0.04] py-2.5 pl-9 pr-4 text-xs text-cream placeholder:text-ash focus:border-gold focus:outline-none lg:w-72"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-full border border-white/15 px-4 py-2.5 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-mist transition-colors hover:bg-white/5 hover:text-cream"
+          >
+            Search
+          </button>
+        </form>
       </div>
-    </>
-  );
-}
 
-function Stat({
-  label,
-  value,
-  sub,
-  tone = "ok",
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  tone?: "ok" | "warn";
-}) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-      <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-        {label}
-      </p>
-      <p
-        className={`mt-3 font-display text-2xl ${
-          tone === "warn" ? "text-gold" : "text-cream"
-        }`}
-      >
-        {value}
-      </p>
-      {sub && <p className="mt-1 text-[11px] text-mist">{sub}</p>}
-    </div>
+      <Card className="mt-6 p-0 md:p-0">
+        <div className="p-6 md:p-7">
+          {page.rows.length === 0 ? (
+            <EmptyState
+              icon={<FiInbox size={18} />}
+              title={
+                q
+                  ? "Nothing matches that search"
+                  : status === "pending_verification"
+                    ? "Nothing is waiting for a confirmation call"
+                    : "No orders yet"
+              }
+              body={
+                q
+                  ? "Try an order number, a customer name, or a phone number."
+                  : status === "pending_verification"
+                    ? "The queue is clear. Every order has been dealt with."
+                    : "Orders will appear here the moment a customer checks out."
+              }
+            />
+          ) : (
+            <Table caption="Orders">
+              <THead>
+                <TH>Order</TH>
+                <TH>Customer</TH>
+                <TH align="right">Items</TH>
+                <TH align="right">Total</TH>
+                <TH>Status</TH>
+                <TH>Payment</TH>
+                <TH align="right">Placed</TH>
+              </THead>
+              <TBody>
+                {page.rows.map((o) => {
+                  const f = fulfilmentMeta(o.fulfillmentStatus);
+                  const p = paymentMeta(o.paymentStatus);
+                  return (
+                    <TR key={o.id}>
+                      <TD>
+                        <Link
+                          href={`/admin/orders/${o.orderNumber}`}
+                          className="font-mono text-xs text-cream transition-colors hover:text-gold"
+                        >
+                          {o.orderNumber}
+                        </Link>
+                        {o.highValue && (
+                          <span className="ml-2 inline-block align-middle">
+                            <Badge tone="gold" title="Worth a closer look on the call">
+                              High value
+                            </Badge>
+                          </span>
+                        )}
+                      </TD>
+                      <TD>
+                        <p className="text-sm text-cream">{o.customerName}</p>
+                        <p className="dash-num mt-0.5 font-mono text-[10px] text-ash">
+                          {o.customerPhone}
+                        </p>
+                      </TD>
+                      <TD align="right" numeric>
+                        {o.itemCount}
+                      </TD>
+                      <TD align="right" numeric className="text-cream">
+                        {formatBdt(o.totalMinor)}
+                      </TD>
+                      <TD>
+                        <Badge tone={f.tone} title={f.hint}>
+                          {f.label}
+                        </Badge>
+                      </TD>
+                      <TD>
+                        <Badge tone={p.tone}>{p.label}</Badge>
+                      </TD>
+                      <TD align="right" className="whitespace-nowrap text-[11px] text-ash">
+                        {new Date(o.placedAt).toLocaleString("en-GB", {
+                          day: "2-digit",
+                          month: "short",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </TD>
+                    </TR>
+                  );
+                })}
+              </TBody>
+            </Table>
+          )}
+        </div>
+
+        {(page.nextCursor || stack.length > 0) && (
+          <div className="flex items-center justify-between border-t border-white/6 px-6 py-4 md:px-7">
+            <p className="text-[10px] uppercase tracking-wide-luxe text-ash">
+              Page {stack.length + 1}
+            </p>
+            <div className="flex gap-2">
+              <PageLink
+                href={href({ c: stack.slice(0, -1) })}
+                disabled={stack.length === 0}
+              >
+                Back
+              </PageLink>
+              <PageLink
+                href={href({ c: [...stack, page.nextCursor ?? ""] })}
+                disabled={!page.nextCursor}
+              >
+                Next
+              </PageLink>
+            </div>
+          </div>
+        )}
+      </Card>
+    </>
   );
 }
 
@@ -209,10 +290,10 @@ function Tab({
     <Link
       href={href}
       aria-current={active ? "page" : undefined}
-      className={`rounded-full px-4 py-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe transition-colors ${
+      className={`rounded-full px-4 py-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe transition-colors duration-300 ${
         active
           ? "bg-cream text-noir"
-          : "border border-white/15 text-mist hover:bg-white/5 hover:text-cream"
+          : "border border-white/12 text-mist hover:bg-white/5 hover:text-cream"
       }`}
     >
       {children}
@@ -220,45 +301,31 @@ function Tab({
   );
 }
 
-const STATUS_STYLES: Record<string, string> = {
-  pending_verification: "border-gold/40 bg-gold/10 text-gold",
-  verified: "border-white/20 bg-white/5 text-cream",
-  processing: "border-white/20 bg-white/5 text-cream",
-  packed: "border-white/20 bg-white/5 text-cream",
-  shipped: "border-white/20 bg-white/5 text-cream",
-  delivered: "border-white/15 bg-transparent text-fog",
-  completed: "border-white/15 bg-transparent text-fog",
-  cancelled: "border-white/10 bg-transparent text-ash",
-  rejected: "border-bordeaux-soft/40 bg-bordeaux/20 text-bordeaux-soft",
-  rto: "border-bordeaux-soft/40 bg-bordeaux/20 text-bordeaux-soft",
-  returned: "border-white/10 bg-transparent text-ash",
-};
-
-function StatusPill({ status }: { status: string }) {
-  return (
-    <span
-      className={`inline-flex rounded-full border px-3 py-1 font-sans-luxe text-[9px] uppercase tracking-wide-luxe ${
-        STATUS_STYLES[status] ?? "border-white/10 text-ash"
-      }`}
-    >
-      {status.replace(/_/g, " ")}
-    </span>
-  );
-}
-
-function Th({
+function PageLink({
+  href,
+  disabled,
   children,
-  className = "",
 }: {
+  href: string;
+  disabled: boolean;
   children: React.ReactNode;
-  className?: string;
 }) {
+  if (disabled) {
+    return (
+      <span
+        aria-disabled
+        className="cursor-not-allowed rounded-full border border-white/8 px-4 py-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash/40"
+      >
+        {children}
+      </span>
+    );
+  }
   return (
-    <th
-      scope="col"
-      className={`px-5 py-3 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash ${className}`}
+    <Link
+      href={href}
+      className="rounded-full border border-white/15 px-4 py-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-mist transition-colors hover:bg-white/5 hover:text-cream"
     >
       {children}
-    </th>
+    </Link>
   );
 }
