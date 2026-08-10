@@ -88,13 +88,16 @@ export default function HeroPin({
   const copyPointer = useTransform(copyOpacity, (v) => (v > 0.1 ? "auto" : "none"));
 
   const filmOpacity = useTransform(progress, [0.15, 0.98], [1, 0]);
-  /* The wash: light takes the image before it goes. Filter is animated
-     only on this one layer, and blur stays ≤1.5px. */
-  const filmFilter = useTransform(
-    progress,
-    [0.4, 0.9],
-    ["saturate(1) brightness(1) blur(0px)", "saturate(0.82) brightness(0.94) blur(1.5px)"],
-  );
+  /* The wash: light takes the image before it goes.
+     This used to animate `filter: saturate() brightness() blur()` across the
+     scroll. Animating a filter — blur above all — forces the compositor to
+     re-rasterise a FULL-SCREEN PLAYING VIDEO on every scroll frame, which is
+     the most expensive thing that can happen while someone is scrolling. Worse,
+     it was nearly invisible: the same scroll range fades this layer to nothing,
+     so the blur was paid for on pixels already dissolving.
+     A warm veil whose OPACITY ramps gives the same "light takes it" reading and
+     is compositor-only — effectively free. */
+  const washOpacity = useTransform(progress, [0.4, 0.9], [0, 0.28]);
   const veilVisibility = useTransform(progress, (p) =>
     p >= 0.99 ? ("hidden" as const) : ("visible" as const),
   );
@@ -140,9 +143,15 @@ export default function HeroPin({
         style={{ opacity: filmOpacity, visibility: veilVisibility }}
         className="pointer-events-none fixed inset-0 z-30"
       >
-        <motion.div style={{ filter: filmFilter }} className="absolute inset-0">
+        <div className="absolute inset-0">
           {film}
-        </motion.div>
+          {/* The wash, as a composited veil rather than a filter pass. */}
+          <motion.div
+            aria-hidden
+            style={{ opacity: washOpacity }}
+            className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_40%,rgba(255,244,224,0.9),rgba(232,202,148,0.35)_55%,transparent_100%)]"
+          />
+        </div>
 
         <motion.div
           style={{ opacity: copyOpacity, y: copyY, scale: copyScale, pointerEvents: copyPointer }}

@@ -71,18 +71,19 @@ export default function Hero({ children }: { children: ReactNode }) {
               className="hero-rise font-sans-luxe text-[10px] uppercase tracking-luxe text-gold-soft [text-shadow:0_1px_12px_rgba(8,4,2,0.8)] md:text-[11px]"
               style={{ animationDelay: "0.2s" }}
             >
-              The Atelier Collection · Autumn — Winter
+              New Season · Just Dropped
             </p>
 
             {/* drop-shadow, not text-shadow: the masked word spans clip
                 overflow, and a text-shadow would be truncated at each word's
                 box. The filter shadows the glyphs AFTER clipping. */}
             <h1 className="mt-8 font-display text-6xl font-light leading-[1.02] text-ivory drop-shadow-[0_2px_14px_rgba(8,4,2,0.6)] md:text-7xl lg:text-[92px]">
-              <Word delay={0.35}>Heritage,</Word> <Word delay={0.45}>cut</Word>
+              <Word delay={0.35}>Wear</Word> <Word delay={0.45}>it</Word>{" "}
+              <Word delay={0.55}>loud.</Word>
               <br />
-              <Word delay={0.55}>for</Word> <Word delay={0.62}>the</Word>{" "}
-              <Word delay={0.72}>
-                <em className="font-normal italic text-gold-soft">present.</em>
+              <Word delay={0.68}>Keep</Word> <Word delay={0.76}>it</Word>{" "}
+              <Word delay={0.85}>
+                <em className="font-normal italic text-gold-soft">sharp.</em>
               </Word>
             </h1>
 
@@ -90,8 +91,8 @@ export default function Hero({ children }: { children: ReactNode }) {
               className="hero-rise mt-8 max-w-md text-[15px] leading-relaxed text-ivory [text-shadow:0_1px_3px_rgba(8,4,2,0.7),0_4px_18px_rgba(8,4,2,0.6)] md:text-base"
               style={{ animationDelay: "0.95s" }}
             >
-              Editorial-grade outerwear, tailoring and accessories —
-              hand-finished in natural fibres, made to be kept.
+              Heavyweight hoodies, bold graphic tees and easy overshirts — cut
+              clean, printed to last, and made to be noticed.
             </p>
 
             <div
@@ -100,15 +101,15 @@ export default function Hero({ children }: { children: ReactNode }) {
             >
               <Magnetic>
                 <Button href="/shop" size="lg">
-                  Explore the Collection
+                  Shop New In
                 </Button>
               </Magnetic>
               <Button
-                href="/about"
+                href="/lookbook"
                 variant="ghost"
                 className="text-pearl [text-shadow:0_1px_3px_rgba(8,4,2,0.7),0_4px_16px_rgba(8,4,2,0.6)]"
               >
-                The House
+                The Lookbook
               </Button>
             </div>
           </div>

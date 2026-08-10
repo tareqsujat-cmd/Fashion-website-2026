@@ -52,3 +52,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+.vercel
+
+# One-off admin credential dumps — never commit
+ADMIN-CREDENTIALS-*.txt
+
+.env*

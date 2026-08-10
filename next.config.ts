@@ -17,6 +17,14 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   compress: true,
 
+  // The dev indicator defaults to bottom-left, which is exactly where the
+  // molten player's seal sits — the badge covers it and swallows every click,
+  // so the player cannot be tested locally. Development only; production ships
+  // no indicator either way.
+  devIndicators: {
+    position: "bottom-right",
+  },
+
   // Baseline production security headers applied to every route.
   //
   // CSP note: the storefront is statically generated, and a nonce-based policy

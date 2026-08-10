@@ -322,6 +322,20 @@ html.lenis body {
     border-color 600ms var(--ease-luxe),
     backdrop-filter 600ms var(--ease-luxe);
 }
+
+/* Legibility for the transparent nav over a BRIGHT hero, with NO scrim box —
+   any scrim leaves a visible bottom edge over a flat, bright wall. Instead a
+   soft dark halo on the type and icons: it separates light text from a bright
+   background, and is simply invisible over a dark hero or the solid bar, so it
+   needs no toggling and draws no line. */
+.nav-ink {
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.38),
+    0 1px 16px rgba(0, 0, 0, 0.45);
+}
+.nav-ink svg {
+  filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.5));
+}
 .nav-plate[data-solid="true"] {
   background-color: rgba(18, 11, 6, 0.68);
   border-bottom-color: rgba(201, 162, 101, 0.16);
@@ -374,7 +388,6 @@ html.lenis body {
   will-change: transform;
 }
 
-.will-reveal { will-change: transform, opacity; }
 
 /* Skip offscreen rendering until sections approach the viewport. */
 .cv-auto {
@@ -470,6 +483,34 @@ html.lenis body {
 }
 
 /* ============================================================
+   Silk sheen — light through cloth, beneath the facets
+   ============================================================
+
+   Two soft warm bands cross the dark ground on slow diagonals, as if a bolt
+   of silk hung behind the room caught the light. Prime-number clocks (67s,
+   89s) so the folds never line up with each other or the light pools. Very
+   low alpha — it must read as a breath of fabric, never a stripe. transform
+   only; both composite on the GPU. */
+@keyframes silk-a {
+  from { transform: translate3d(-24%, 0, 0) rotate(9deg); }
+  to   { transform: translate3d(24%, 0, 0) rotate(9deg); }
+}
+@keyframes silk-b {
+  from { transform: translate3d(20%, 0, 0) rotate(-7deg); }
+  to   { transform: translate3d(-20%, 0, 0) rotate(-7deg); }
+}
+.silk-a { animation: silk-a 41s ease-in-out infinite alternate; will-change: transform; }
+.silk-b { animation: silk-b 53s ease-in-out infinite alternate; will-change: transform; }
+
+/* The spotlight breathes — a slow vertical drift and swell, so the lit zone
+   at the centre of the screen feels alive rather than pinned. 29s, prime. */
+@keyframes spot-breathe {
+  0%, 100% { transform: translate3d(0, -2.5%, 0) scale(1); }
+  50%      { transform: translate3d(0, 2.5%, 0) scale(1.05); }
+}
+.spot-breathe { animation: spot-breathe 29s ease-in-out infinite; will-change: transform; }
+
+/* ============================================================
    Masked word reveal (pure CSS — runs before JS lands)
    ============================================================ */
 .mask-word {
@@ -501,7 +542,9 @@ html.lenis body {
   transition:
     transform 0.7s var(--ease-luxe),
     border-color 0.7s var(--ease-luxe);
-  will-change: transform;
+  /* No permanent will-change: with dozens of cards on a page, a permanent
+     compositor layer each is real GPU memory on mid-range phones. Promote
+     only on hover — the 0.7s transition gives the layer ample time to form. */
 }
 .card-luxe::after {
   content: "";
@@ -516,6 +559,7 @@ html.lenis body {
 .group:hover .card-luxe,
 .card-luxe:hover {
   transform: translate3d(0, -6px, 0);
+  will-change: transform;
 }
 .group:hover .card-luxe::after,
 .card-luxe:hover::after {
@@ -701,4 +745,621 @@ html.luxe-cursor textarea {
 }
 .dash-num {
   font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================
+   THE SEAL — the molten player
+   ============================================================
+
+   A jewel in the corner that opens into a bar. Three postures live on
+   `data-dock`: seal, dock, atelier.
+
+   GEOMETRY NOTE — why width/height are animated here, when nothing else in
+   this file animates a layout property:
+
+     The shell is `position: fixed`, so it is out of flow: nothing on the page
+     can reflow because it resized. Layout is therefore confined to this
+     component's ~14 nodes, and `contain: layout style` pins it there. The
+     alternative — scaling a transform — would distort the canvas and the
+     radius, and clip-path is not reliably composited either. A contained,
+     out-of-flow relayout of fourteen nodes for 620ms is the cheap option here,
+     not the expensive one.
+
+     The canvas is a FIXED size (--dock-w x --dock-h) in both postures and is
+     centred, so the seal is a window onto the same continuous liquid the open
+     bar shows. This is not only nicer — it means the drawing buffer is never
+     reallocated mid-transition, which is what a percentage-sized canvas would
+     do on every frame of the open.
+
+   No backdrop-filter anywhere below. This element sits above scrolling
+   content, and the house rule against blurring over a moving backdrop (see
+   .frost) exists because it was measured. */
+
+.molten-root {
+  --dock-w: 336px;
+  --dock-h: 72px;
+  --seal: 60px;
+  --molten-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  position: fixed;
+  left: max(1.5rem, env(safe-area-inset-left));
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  /* Below the navbar (100) and every overlay (150-180). The player is
+     furniture: it never competes with a drawer, a menu or a lightbox. */
+  z-index: 90;
+  contain: layout style;
+  transition:
+    opacity 420ms var(--molten-ease),
+    transform 420ms var(--molten-ease);
+}
+
+/* Yields completely while a modal surface is open. */
+.molten-root[data-yielded] {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+  pointer-events: none;
+}
+
+.molten-shell {
+  position: relative;
+  width: var(--dock-w);
+  height: var(--dock-h);
+  border-radius: 999px;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow:
+    0 24px 60px -22px rgba(8, 4, 2, 0.85),
+    0 2px 10px -4px rgba(8, 4, 2, 0.6);
+  transition:
+    width 620ms var(--molten-ease),
+    height 620ms var(--molten-ease);
+}
+
+.molten-root[data-dock="seal"] .molten-shell {
+  width: var(--seal);
+  height: var(--seal);
+}
+
+/* The hairline: a brushed-gold rim that catches light at the top-left, the way
+   a bezel does. A pseudo-element rather than a border, so it sits ABOVE the
+   fluid and the radius stays exact. */
+.molten-shell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  padding: 1px;
+  background: linear-gradient(
+    145deg,
+    rgba(242, 232, 214, 0.42),
+    rgba(201, 162, 101, 0.18) 38%,
+    rgba(10, 5, 2, 0.5) 78%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* ── Layer 1: the melt ─────────────────────────────────────────────────── */
+.molten-vessel {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  z-index: 0;
+  background: var(--color-ink);
+}
+
+.molten-canvas {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--dock-w);
+  height: var(--dock-h);
+  transform: translateY(-50%);
+  display: block;
+}
+
+/* Tier "resin" and tier "still": three warm pools on prime-numbered clocks
+   (59s / 79s / 101s share no common period, so the composite never repeats).
+   Zero JavaScript per frame — the compositor animates transforms and nothing
+   else. Under prefers-reduced-motion the global rule at the top of this file
+   freezes all three on their final keyframe, which IS the "still" tier. */
+.molten-resin {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: var(--dock-w);
+  height: var(--dock-h);
+  transform: translateY(-50%);
+  overflow: hidden;
+  background: linear-gradient(120deg, #241810 0%, #3c2817 55%, #1b120a 100%);
+}
+
+.molten-pool {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(16px);
+  will-change: transform;
+}
+.molten-pool-a {
+  inset: -70% 55% -70% -25%;
+  background: radial-gradient(circle, rgba(226, 196, 142, 0.72), transparent 68%);
+  animation: molten-drift-a 59s ease-in-out infinite;
+}
+.molten-pool-b {
+  inset: -80% 20% -80% 25%;
+  background: radial-gradient(circle, rgba(151, 117, 63, 0.6), transparent 66%);
+  animation: molten-drift-b 79s ease-in-out infinite;
+}
+.molten-pool-c {
+  inset: -60% -20% -60% 55%;
+  background: radial-gradient(circle, rgba(222, 205, 175, 0.34), transparent 70%);
+  animation: molten-drift-c 101s ease-in-out infinite;
+}
+
+@keyframes molten-drift-a {
+  0%, 100% { transform: translate3d(-6%, -4%, 0) scale(1); }
+  33% { transform: translate3d(9%, 5%, 0) scale(1.18); }
+  66% { transform: translate3d(3%, -6%, 0) scale(1.05); }
+}
+@keyframes molten-drift-b {
+  0%, 100% { transform: translate3d(5%, 5%, 0) scale(1.12); }
+  38% { transform: translate3d(-8%, -3%, 0) scale(1); }
+  71% { transform: translate3d(-2%, 6%, 0) scale(1.2); }
+}
+@keyframes molten-drift-c {
+  0%, 100% { transform: translate3d(4%, -5%, 0) scale(1.06); }
+  29% { transform: translate3d(-7%, 4%, 0) scale(1.16); }
+  64% { transform: translate3d(6%, 3%, 0) scale(1); }
+}
+
+/* ── Layer 2: the sheen. One specular sweep, transform-only, 23s. ─────── */
+.molten-sheen {
+  position: absolute;
+  inset: -40% -60%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    76deg,
+    transparent 38%,
+    rgba(251, 246, 235, 0.16) 48%,
+    rgba(251, 246, 235, 0.04) 54%,
+    transparent 62%
+  );
+  animation: molten-sweep 23s linear infinite;
+  will-change: transform;
+}
+@keyframes molten-sweep {
+  from { transform: translate3d(-42%, 0, 0); }
+  to { transform: translate3d(42%, 0, 0); }
+}
+
+/* ── Layer 3: the glass. Static on purpose — a still lens over a moving
+   fluid reads as depth; two moving highlights read as noise. ─────────── */
+.molten-glass {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(251, 246, 235, 0.14) 0%,
+    rgba(251, 246, 235, 0.02) 18%,
+    transparent 42%
+  );
+  box-shadow:
+    inset 0 1px 1px rgba(251, 246, 235, 0.22),
+    inset 0 -14px 26px -14px rgba(10, 5, 2, 0.9),
+    inset 0 0 22px -6px rgba(10, 5, 2, 0.55);
+}
+
+/* ── Layer 4: the controls ─────────────────────────────────────────────── */
+.molten-content {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  /* Fixed width so the row does not re-wrap while the shell is animating; the
+     shell clips it. */
+  width: var(--dock-w);
+  height: var(--dock-h);
+  transform: translateY(-50%);
+  padding-right: 0.5rem;
+}
+
+/* The well: play/pause. The only control that exists when sealed. */
+.molten-well {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: var(--seal);
+  height: var(--seal);
+  margin-left: calc((var(--dock-h) - var(--seal)) / 2);
+  border-radius: 999px;
+  color: var(--color-ivory);
+  font-size: 17px;
+  cursor: pointer;
+  transition:
+    transform 420ms var(--molten-ease),
+    color 420ms var(--molten-ease),
+    margin-left 620ms var(--molten-ease);
+  /* Legibility over a live surface, borrowed from .nav-ink: a soft dark halo
+     separates the glyph from whatever the liquid is doing underneath it. */
+  filter: drop-shadow(0 1px 5px rgba(10, 5, 2, 0.75));
+}
+.molten-root[data-dock="seal"] .molten-well {
+  margin-left: 0;
+}
+.molten-well:hover {
+  transform: scale(1.08);
+  color: #fff;
+}
+.molten-well:active {
+  transform: scale(0.96);
+}
+
+/* Title, artist and the seek rail. Hidden and inert while sealed. */
+.molten-meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 0.75rem 0 0.5rem;
+  opacity: 1;
+  transition: opacity 380ms var(--molten-ease) 140ms;
+}
+.molten-aside {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  opacity: 1;
+  transition: opacity 380ms var(--molten-ease) 180ms;
+}
+.molten-root[data-dock="seal"] .molten-meta,
+.molten-root[data-dock="seal"] .molten-aside {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0ms;
+}
+
+.molten-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.15;
+  color: var(--color-ivory);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(10, 5, 2, 0.8);
+}
+.molten-artist {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-pearl);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 3px rgba(10, 5, 2, 0.85);
+  margin-top: 1px;
+}
+
+/* ── The seek rail: the liquid's own edge ──────────────────────────────── */
+.molten-rail {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 5px;
+}
+.molten-time {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-mist);
+  flex: 0 0 auto;
+  text-shadow: 0 1px 3px rgba(10, 5, 2, 0.85);
+}
+.molten-rail-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 12px;
+  display: flex;
+  align-items: center;
+}
+.molten-rail-track::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(242, 232, 214, 0.16);
+}
+/* scaleX from a CSS custom property the render loop writes: composited, and it
+   never causes a React render. */
+.molten-rail-fill {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-gold-deep), var(--color-gold-soft));
+  transform: scaleX(var(--p, 0));
+  transform-origin: left center;
+  will-change: transform;
+}
+/* The meniscus: a bead riding the head of the played portion. */
+.molten-rail-fill::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 999px;
+  background: var(--color-ivory);
+  box-shadow: 0 0 8px 1px rgba(226, 196, 142, 0.7);
+  opacity: 0;
+  transition: opacity 300ms var(--molten-ease);
+  /* Undo the parent's scale so the bead stays round at any progress. */
+  transform: scaleX(calc(1 / max(var(--p, 1), 0.001)));
+  transform-origin: right center;
+}
+.molten-rail-track:hover .molten-rail-fill::after,
+.molten-rail-input:focus-visible + .molten-rail-fill::after {
+  opacity: 1;
+}
+
+/* The native range sits invisibly on top: it keeps arrows, Home and End for
+   free, which no div can. */
+.molten-rail-input,
+.molten-volume-input {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+.molten-rail-input {
+  position: absolute;
+  inset-inline: -2px;
+  width: calc(100% + 4px);
+  height: 14px;
+}
+.molten-rail-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: transparent;
+}
+.molten-rail-input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+}
+
+/* ── Transport and volume ──────────────────────────────────────────────── */
+.molten-ctl {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: var(--color-pearl);
+  font-size: 13px;
+  cursor: pointer;
+  filter: drop-shadow(0 1px 4px rgba(10, 5, 2, 0.75));
+  transition:
+    transform 380ms var(--molten-ease),
+    color 380ms var(--molten-ease),
+    opacity 380ms var(--molten-ease);
+}
+.molten-ctl:hover {
+  color: var(--color-ivory);
+  transform: scale(1.14);
+}
+.molten-ctl:active {
+  transform: scale(0.94);
+}
+
+/* The volume pours out on hover or focus; it is never in the way at rest. */
+.molten-volume {
+  display: flex;
+  align-items: center;
+}
+.molten-volume-input {
+  width: 0;
+  height: 14px;
+  opacity: 0;
+  transition:
+    width 420ms var(--molten-ease),
+    opacity 300ms var(--molten-ease);
+}
+.molten-volume:hover .molten-volume-input,
+.molten-volume:focus-within .molten-volume-input {
+  width: 54px;
+  opacity: 1;
+}
+.molten-volume-input::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(242, 232, 214, 0.25);
+}
+.molten-volume-input::-moz-range-track {
+  height: 2px;
+  border-radius: 999px;
+  background: rgba(242, 232, 214, 0.25);
+}
+.molten-volume-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -3.5px;
+  border-radius: 999px;
+  background: var(--color-gold-soft);
+  box-shadow: 0 1px 4px rgba(10, 5, 2, 0.8);
+}
+.molten-volume-input::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--color-gold-soft);
+}
+
+/* ── The atelier: the queue ────────────────────────────────────────────── */
+.molten-atelier {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 12px);
+  width: var(--dock-w);
+  max-height: 46vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 20px;
+  padding: 0.75rem 0.5rem 0.5rem;
+  background: rgba(18, 11, 6, 0.94);
+  border: 1px solid rgba(201, 162, 101, 0.18);
+  box-shadow: 0 30px 70px -28px rgba(8, 4, 2, 0.9);
+  animation: molten-rise 420ms var(--molten-ease) both;
+}
+@keyframes molten-rise {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.molten-atelier-head {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--color-ash);
+  padding: 0 0.75rem 0.5rem;
+}
+.molten-queue {
+  display: flex;
+  flex-direction: column;
+}
+.molten-queue-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 320ms var(--molten-ease);
+}
+.molten-queue-row:hover {
+  background: rgba(242, 232, 214, 0.06);
+}
+.molten-queue-row[data-current] {
+  background: linear-gradient(90deg, rgba(201, 162, 101, 0.2), rgba(201, 162, 101, 0.02));
+}
+.molten-queue-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  color: var(--color-cream);
+}
+.molten-queue-row[data-current] .molten-queue-title {
+  color: var(--color-gold-soft);
+}
+.molten-queue-artist {
+  font-family: var(--font-sans);
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-ash);
+}
+
+/* ── The invitation. One line, once. ───────────────────────────────────── */
+.molten-invite {
+  position: absolute;
+  left: calc(var(--seal) + 14px);
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: 9px;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--color-mist);
+  text-shadow: 0 1px 6px rgba(10, 5, 2, 0.9);
+  cursor: pointer;
+  animation: molten-invite-fade 9s var(--molten-ease) forwards;
+}
+@keyframes molten-invite-fade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+.molten-invite:hover,
+.molten-invite:focus-visible {
+  color: var(--color-gold-soft);
+}
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+@media (max-width: 767px) {
+  .molten-root {
+    --dock-w: calc(100vw - 3rem);
+    --dock-h: 64px;
+    --seal: 52px;
+    right: max(1.5rem, env(safe-area-inset-right));
+  }
+  .molten-title {
+    font-size: 14px;
+  }
+  /* The queue becomes a sheet: it is modal here, and focus is trapped. */
+  .molten-atelier {
+    position: fixed;
+    left: max(1.5rem, env(safe-area-inset-left));
+    right: max(1.5rem, env(safe-area-inset-right));
+    bottom: calc(var(--dock-h) + max(1.5rem, env(safe-area-inset-bottom)) + 12px);
+    width: auto;
+    max-height: 52vh;
+  }
+}
+
+/* Coarse pointers get bigger targets; 30px is a mouse size, not a thumb one.
+   Volume opens on focus only — a hover rule on a touchscreen sticks open. */
+@media (pointer: coarse) {
+  .molten-ctl {
+    width: 38px;
+    height: 38px;
+  }
+  .molten-volume:hover .molten-volume-input {
+    width: 0;
+    opacity: 0;
+  }
+  .molten-volume:focus-within .molten-volume-input {
+    width: 54px;
+    opacity: 1;
+  }
+}
+
+/* The composed still. The global reduced-motion rule already freezes every
+   animation above; this drops the posture transition's travel as well, so
+   nothing slides. */
+@media (prefers-reduced-motion: reduce) {
+  .molten-root,
+  .molten-shell,
+  .molten-well,
+  .molten-ctl {
+    transition-property: opacity, color;
+  }
 }

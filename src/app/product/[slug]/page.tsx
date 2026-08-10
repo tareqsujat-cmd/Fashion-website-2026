@@ -6,6 +6,7 @@ import {
   getRelated,
 } from "@/server/dal/catalog-public";
 import { SITE } from "@/lib/constants";
+import { REVIEWS } from "@/lib/products";
 import ProductGallery from "@/components/product/ProductGallery";
 import PurchasePanel from "@/components/product/PurchasePanel";
 import ProductCard from "@/components/product/ProductCard";
@@ -94,7 +95,12 @@ export default async function ProductPage({
       <div className="container-luxe grid gap-14 py-14 lg:grid-cols-[1.15fr_1fr] lg:gap-20 lg:py-20">
         <ProductGallery images={product.images} name={product.name} />
         <div className="lg:sticky lg:top-32 lg:self-start">
-          <PurchasePanel product={product} />
+          {/* r3/r5 are the two house-level voices that name no specific
+              garment — the honest pair to show beside any product. */}
+          <PurchasePanel
+            product={product}
+            reviews={REVIEWS.filter((r) => r.id === "r3" || r.id === "r5")}
+          />
         </div>
       </div>
 

@@ -3,8 +3,12 @@ import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 import { SITE } from "@/lib/constants";
 
-import IntroGate from "@/components/intro/IntroGate";
 import SiteChrome from "@/components/shell/SiteChrome";
+import { getActiveTheme } from "@/server/dal/theme";
+import { getMusicConfig } from "@/server/dal/music";
+import { getMusicLibrary } from "@/server/music/library";
+import { resolveQueue } from "@/lib/music/config";
+import { themeToCssVars } from "@/lib/theme";
 
 /**
  * The house typefaces.
@@ -69,14 +73,30 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // The active theme, cached and tagged so this DB read never makes the
+  // storefront dynamic; a publish in /admin/appearance revalidates it. The
+  // palette is injected as CSS custom properties on <body>, which re-skins
+  // every token utility (bg-noir, text-cream…) and the Atmosphere ground at
+  // once — allowed by the storefront's `style-src 'unsafe-inline'`.
+  // The house sound is resolved here for the same reason: both reads are cached
+  // and tagged, so the storefront stays static, and the player receives a plain
+  // running order rather than doing any resolution on the client.
+  const [theme, music, library] = await Promise.all([
+    getActiveTheme(),
+    getMusicConfig(),
+    getMusicLibrary(),
+  ]);
+  const { queue, startIndex } = resolveQueue(library, music);
+
   return (
     <html lang="en" className={`${cormorant.variable} ${manrope.variable}`}>
-      <body className="min-h-screen bg-noir text-cream">
-        <SiteChrome>{children}</SiteChrome>
-        <IntroGate />
+      <body className="min-h-screen bg-noir text-cream" style={themeToCssVars(theme)}>
+        <SiteChrome theme={theme} music={music} tracks={queue} startIndex={startIndex}>
+          {children}
+        </SiteChrome>
       </body>
     </html>
   );

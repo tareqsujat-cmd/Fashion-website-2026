@@ -19,7 +19,7 @@ import { placeOrder, type PlaceOrderInput, type PlacedOrder } from "./checkout";
 import { releaseStock } from "./inventory-reservation";
 import { nextFulfillment, type FulfillmentStatus } from "./state-machine";
 import { getProvider } from "../payments/registry";
-import { notifyOrder } from "../notifications/order-sms";
+import { notifyOrder } from "../notifications/order-notify";
 import {
   isPrepaid,
   PaymentError,

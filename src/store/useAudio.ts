@@ -21,6 +21,24 @@ export function bindProvider(p: MusicProvider | null) {
   provider = p;
 }
 
+/** Returns the element the analyser taps, when the active provider has one. */
+export function providerElement(): HTMLAudioElement | null {
+  return provider?.getElement?.() ?? null;
+}
+
+/**
+ * The player's three postures.
+ *
+ * seal    — the resting jewel. 56px, no transport visible.
+ * dock    — the bar: transport, title, progress, volume.
+ * atelier — the bar plus the queue.
+ *
+ * It is a posture, not a boolean, because the transitions between them are not
+ * symmetrical: Escape steps atelier -> dock -> seal, and desktop hover only ever
+ * moves between the first two.
+ */
+export type DockState = "seal" | "dock" | "atelier";
+
 interface AudioState {
   queue: Track[];
   currentIndex: number;
@@ -32,7 +50,21 @@ interface AudioState {
   currentTime: number;
   duration: number;
   error: boolean;
-  expanded: boolean;
+  dock: DockState;
+  /** The one-time "Sound on" invitation has been shown and dismissed. */
+  invited: boolean;
+  /**
+   * The visitor explicitly stopped the music. Persisted, and checked before any
+   * arrival autoplay: a house that starts singing again on the next page after
+   * being told no is the behaviour that makes autoplay hated.
+   *
+   * Set only by the `pause` ACTION — never by `_setPlaying(false)`, which also
+   * fires when a browser blocks playback or a track ends, neither of which is
+   * the visitor saying no.
+   */
+  silenced: boolean;
+  /** The visitor has moved the volume, so the admin default no longer applies. */
+  volumeTouched: boolean;
   favorites: Track[];
   libraryLoading: boolean; // true while fetching the live web library
   _errorStreak: number; // consecutive failed tracks (for graceful auto-skip)
@@ -44,13 +76,17 @@ interface AudioState {
   prev: () => void;
   seek: (time: number) => void;
   setVolume: (v: number) => void;
+  applyDefaultVolume: (v: number) => void;
   toggleMute: () => void;
   toggleLoop: () => void;
   toggleShuffle: () => void;
-  setExpanded: (v: boolean) => void;
+  setDock: (v: DockState) => void;
+  /** Escape / collapse: atelier -> dock -> seal, one step at a time. */
+  collapse: () => void;
+  dismissInvitation: () => void;
   playAt: (index: number) => void;
   toggleFavorite: (track: Track) => void;
-  setQueue: (tracks: Track[]) => void;
+  setQueue: (tracks: Track[], startIndex?: number) => void;
   setLibraryLoading: (v: boolean) => void;
 
   // internal — driven by the engine/provider
@@ -76,7 +112,10 @@ export const useAudio = create<AudioState>()(
       currentTime: 0,
       duration: 0,
       error: false,
-      expanded: false,
+      dock: "seal",
+      invited: false,
+      silenced: false,
+      volumeTouched: false,
       favorites: [],
       libraryLoading: true,
       _errorStreak: 0,
@@ -86,11 +125,12 @@ export const useAudio = create<AudioState>()(
         // First play of a fresh session needs an explicit load (user gesture).
         if (get().duration === 0 && get().currentTime === 0) get()._load();
         else provider?.play();
-        set({ isPlaying: true });
+        // Asking for sound withdraws any previous "no".
+        set({ isPlaying: true, silenced: false });
       },
       pause: () => {
         provider?.pause();
-        set({ isPlaying: false });
+        set({ isPlaying: false, silenced: true });
       },
       toggle: () => {
         if (get().queue.length === 0) return;
@@ -132,7 +172,13 @@ export const useAudio = create<AudioState>()(
       setVolume: (v) => {
         const volume = Math.max(0, Math.min(1, v));
         const muted = volume === 0;
-        set({ volume, muted });
+        set({ volume, muted, volumeTouched: true });
+        get()._applyOutput();
+      },
+      /** The administrator's opening volume — only until a visitor sets their own. */
+      applyDefaultVolume: (v) => {
+        if (get().volumeTouched) return;
+        set({ volume: Math.max(0, Math.min(1, v)) });
         get()._applyOutput();
       },
       toggleMute: () => {
@@ -141,7 +187,10 @@ export const useAudio = create<AudioState>()(
       },
       toggleLoop: () => set({ loop: !get().loop }),
       toggleShuffle: () => set({ shuffle: !get().shuffle }),
-      setExpanded: (expanded) => set({ expanded }),
+      setDock: (dock) => set({ dock }),
+      collapse: () =>
+        set((s) => ({ dock: s.dock === "atelier" ? "dock" : "seal" })),
+      dismissInvitation: () => set({ invited: true }),
 
       playAt: (index) => {
         if (index < 0 || index >= get().queue.length) return;
@@ -154,10 +203,20 @@ export const useAudio = create<AudioState>()(
             ? s.favorites.filter((f) => f.id !== track.id)
             : [track, ...s.favorites].slice(0, 30),
         })),
-      // Replace the queue with the fetched web library (keeps playback settings).
-      setQueue: (queue) => {
+      /* Replace the running order (keeps playback settings). `startIndex` is the
+         administrator's opening track; it is clamped, because a published index
+         can outlive the song it pointed at. */
+      setQueue: (queue, startIndex = 0) => {
         if (!queue.length) return;
-        set({ queue, currentIndex: 0, currentTime: 0, duration: 0, error: false, _errorStreak: 0 });
+        const currentIndex = Math.min(Math.max(0, Math.trunc(startIndex)), queue.length - 1);
+        set({
+          queue,
+          currentIndex,
+          currentTime: 0,
+          duration: 0,
+          error: false,
+          _errorStreak: 0,
+        });
       },
       setLibraryLoading: (libraryLoading) => set({ libraryLoading }),
 
@@ -210,6 +269,11 @@ export const useAudio = create<AudioState>()(
         loop: s.loop,
         shuffle: s.shuffle,
         favorites: s.favorites,
+        // Remembered so the invitation is offered once, not on every visit.
+        invited: s.invited,
+        // Remembered so "no" survives a page change.
+        silenced: s.silenced,
+        volumeTouched: s.volumeTouched,
       }),
     },
   ),

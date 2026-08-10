@@ -1,4 +1,7 @@
+import { sql } from "drizzle-orm";
 import {
+  boolean,
+  check,
   index,
   integer,
   jsonb,
@@ -10,6 +13,8 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { ThemeConfig } from "@/lib/theme";
+import type { MusicConfig } from "@/lib/music/config";
 
 /**
  * Identity, RBAC and audit schema (Phase 0b).
@@ -158,6 +163,23 @@ export const customers = pgTable(
 
     status: accountStatusEnum("status").notNull().default("active"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
+
+    /* ── Marketing consent ────────────────────────────────────────────────
+       Separate from the account itself, because permission to sell to someone
+       is not implied by their having bought something. Defaults to FALSE: a
+       customer is only ever added to a campaign audience by an act of their
+       own, never by existing.
+
+       `unsubscribedAt` is kept alongside the flag rather than just clearing it,
+       so "never opted in" and "opted in then left" stay distinguishable — the
+       second is the one you must be able to prove years later. */
+    marketingOptIn: boolean("marketing_opt_in").notNull().default(false),
+    marketingOptInAt: timestamp("marketing_opt_in_at", { withTimezone: true }),
+    unsubscribedAt: timestamp("unsubscribed_at", { withTimezone: true }),
+    /* The unsubscribe link's credential. A stored random value, not a signed
+       id: it needs no secret to verify, it can be rotated for one person, and
+       it leaks nothing about them if the URL ends up in a referrer log. */
+    marketingToken: uuid("marketing_token").defaultRandom().notNull(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -245,6 +267,31 @@ export const auditLogs = pgTable(
   ],
 );
 
+/* ── Site settings (appearance / theme) ──────────────────────────────────────
+   A deliberate SINGLETON: the whole storefront's look is one row. The check
+   constraint pins it to id = 1 so a second row can never exist — the admin
+   editor upserts that one row, and the storefront reads it. The theme itself
+   is jsonb (a small, evolving shape); it is sanitised in the application before
+   it is ever written, so the column trusts it. */
+export const siteSettings = pgTable(
+  "site_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    theme: jsonb("theme").$type<ThemeConfig>().notNull(),
+    /* The house sound, a sibling of the theme on the same singleton row.
+       Nullable so the column can be added to a live table without a backfill:
+       a null here simply means "nobody has published music settings yet", and
+       the DAL answers with the house default. Sanitised in the application
+       before it is ever written, exactly as `theme` is. */
+    music: jsonb("music").$type<MusicConfig>(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: uuid("updated_by").references(() => adminUsers.id, {
+      onDelete: "set null",
+    }),
+  },
+  (t) => [check("site_settings_singleton", sql`${t.id} = 1`)],
+);
+
 /* ── Catalogue & inventory (Phase 1) ─────────────────────────────────────────
    Kept in a separate file for readability; re-exported so drizzle-kit sees a
    single schema module and the client's `schema` object contains everything. */
@@ -252,3 +299,6 @@ export * from "./catalog";
 
 /* ── Orders (Phase 2) ────────────────────────────────────────────────────── */
 export * from "./orders";
+
+/* ── Marketing (campaigns + the record of who was mailed) ────────────────── */
+export * from "./marketing";

@@ -4,6 +4,7 @@ import { createTestDb } from "../db/testing";
 import type { TestDb } from "../db/testing";
 import { seedRbac } from "../auth/seed";
 import { seedCatalog } from "../catalog/seed-catalog";
+import { PRODUCTS } from "@/lib/products";
 import { inventory, productVariants } from "../db/catalog";
 import { orderItems, orders, phoneVerifications } from "../db/orders";
 import {
@@ -193,7 +194,13 @@ describe("🔒 price tampering", () => {
     const [row] = await ctx.db
       .select({ total: sql<number>`count(*)::int` })
       .from(productVariants);
-    expect(row!.total).toBe(269);
+    // Derived from the catalogue (sizes × colours per piece) so it never goes
+    // stale as products are added.
+    const expectedVariants = PRODUCTS.reduce(
+      (n, p) => n + p.sizes.length * p.colors.length,
+      0,
+    );
+    expect(row!.total).toBe(expectedVariants);
   });
 });
 

@@ -3,15 +3,15 @@ import Reveal from "@/components/ui/Reveal";
 import Button from "@/components/ui/Button";
 
 export const metadata: Metadata = {
-  title: "Client Care — FAQ, Shipping & Size Guide",
+  title: "Help — Shipping, Returns & Sizing",
   description:
-    "Delivery, returns, sizing and care for Tareq & Co garments — everything client care answers most.",
+    "Delivery, returns, sizing and payment for Tareq & Co — the questions we get asked most.",
 };
 
 /**
- * Client care, without a chatbot. Native <details> accordions — keyboard
- * accessible for free, zero JavaScript — grouped the way clients actually
- * ask: getting it, keeping it, fitting it, paying for it.
+ * Support, no chatbot. Native <details> accordions — keyboard accessible for
+ * free, zero JavaScript — grouped the way people actually ask: getting it,
+ * sending it back, sizing it, paying for it.
  */
 const SECTIONS: { title: string; items: [string, string][] }[] = [
   {
@@ -19,28 +19,28 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
     items: [
       [
         "How long does delivery take?",
-        "Dhaka: 1–2 days. Elsewhere in Bangladesh: 2–4 days. Every order is confirmed by phone before it leaves the atelier, so the clock starts at that call.",
+        "Dhaka: 1–2 days. Anywhere else in Bangladesh: 2–4 days. We confirm every order by phone before it ships, so the clock starts at that call.",
       ],
       [
         "What does delivery cost?",
-        "৳80 by courier, anywhere in the country — and complimentary on orders over ৳5,000.",
+        "৳80 by courier, anywhere in the country — and free on orders over ৳5,000.",
       ],
       [
-        "Is the parcel insured?",
-        "Yes. Every parcel is insured door to door and packed in the house's signature wrapping.",
+        "How is it packed?",
+        "Every parcel goes out sealed and tracked, door to door, in our own packaging.",
       ],
     ],
   },
   {
-    title: "Returns & Repairs",
+    title: "Returns & Exchanges",
     items: [
       [
         "What is the returns window?",
-        "Seven days from delivery, unworn with tags in place. Contact client care and a courier collects — you do not queue at an office.",
+        "Seven days from delivery, unworn with the tags still on. Message us and a courier collects it — no queueing at an office.",
       ],
       [
-        "A seam has opened after a year. Now what?",
-        "Bring it home. Repairs are free for the life of the garment, at either atelier. It is the house's favourite kind of visit.",
+        "Can I swap a size?",
+        "Yes. If it doesn't fit, exchange it for another size within seven days while it's unworn with tags on. Reach out and we'll sort the swap.",
       ],
     ],
   },
@@ -49,15 +49,15 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
     items: [
       [
         "How do the sizes run?",
-        "True to the tape, cut with an editorial line. Outerwear allows for a knit beneath; tailoring is cut closer. Between sizes, take the larger — cloth can always come in.",
+        "True to the tape, cut with a relaxed street line. Hoodies and outerwear leave room for a layer; tees sit closer. Between sizes, size up for the looser fit.",
       ],
       [
         "Size guide",
-        "XS 34″ · S 36″ · M 39″ · L 42″ · XL 45″ chest. Trousers 36–40 follow European sizing. For anything on the borderline, write to client care with your measurements — a person will answer with a recommendation, not a chart.",
+        "XS 34″ · S 36″ · M 39″ · L 42″ · XL 45″ chest. On the borderline? Message us your measurements — a person answers with a real recommendation, not a chart.",
       ],
       [
-        "Can I be measured properly?",
-        "Yes — book a private fitting at either atelier. It costs nothing and takes the guesswork out of everything after.",
+        "The size I want is sold out.",
+        "Drops are cut in small numbers, so sizes go fast. Message us and we'll tell you if it's coming back on the next run.",
       ],
     ],
   },
@@ -69,12 +69,12 @@ const SECTIONS: { title: string; items: [string, string][] }[] = [
         "Always, at any order value. Pay the courier in taka once the parcel is in your hands. We confirm every order by phone first.",
       ],
       [
-        "Paying online?",
-        "Cards, bKash, Nagad and Rocket, settled securely through SSLCommerz before dispatch. Nothing is charged until the gateway confirms.",
+        "Can I pay online?",
+        "Card, bKash and Nagad checkout is arriving soon. For now every order ships cash on delivery — nothing to pay until it reaches you.",
       ],
       [
         "Why do you verify my phone number?",
-        "The verified number is how the house confirms your order and how the courier finds you. It is the only thing standing between your parcel and a prank address.",
+        "The verified number is how we confirm your order and how the courier finds you. It's the only thing standing between your parcel and a prank address.",
       ],
     ],
   },
@@ -85,7 +85,7 @@ export default function FaqPage() {
     <div className="pt-24 md:pt-28">
       <header className="container-luxe pb-14 pt-16 md:pt-24">
         <p className="font-sans-luxe text-[10px] uppercase tracking-luxe text-gold">
-          Client Care
+          Help
         </p>
         <div aria-hidden className="gold-rule mt-5 w-24" />
         <h1 className="mt-7 max-w-3xl font-display text-5xl font-light leading-[1.05] text-cream md:text-7xl">
@@ -122,11 +122,11 @@ export default function FaqPage() {
 
         <div className="mt-16 text-center">
           <p className="font-display text-xl font-light italic text-mist">
-            Anything unanswered deserves a person.
+            Anything we missed? A real person will answer.
           </p>
           <div className="mt-6">
             <Button href="/contact" variant="outline">
-              Contact Client Care
+              Get in Touch
             </Button>
           </div>
         </div>

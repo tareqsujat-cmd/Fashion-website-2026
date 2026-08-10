@@ -18,6 +18,11 @@ export default defineConfig({
     // Storefront component tests would need jsdom; add a second project when
     // (and only when) we actually have components worth unit-testing.
     exclude: ["node_modules/**", ".next/**"],
+    // Each DB integration file spins up its own in-memory PGlite engine. Running
+    // them in parallel forks exhausts memory (worker crashes on Windows, flaky
+    // CI) — even two at once is too much. Run files one at a time so the suite is
+    // deterministic; the whole run is still ~100s.
+    fileParallelism: false,
   },
   resolve: {
     alias: {

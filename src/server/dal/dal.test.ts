@@ -15,6 +15,16 @@ import { catalogueStats, getProductDetail, listProducts } from "./products";
 import { listStock } from "./inventory";
 import { inventory } from "../db/catalog";
 import { usdToBdtMinor } from "../catalog/seed-catalog";
+import { PRODUCTS } from "@/lib/products";
+
+/** Derived from the catalogue so these assertions never go stale as products
+    are added — a piece's variants are the cartesian product of its sizes ×
+    colours, exactly as seedCatalog builds them. */
+const EXPECTED_PRODUCTS = PRODUCTS.length;
+const EXPECTED_VARIANTS = PRODUCTS.reduce(
+  (n, p) => n + p.sizes.length * p.colors.length,
+  0,
+);
 
 let ctx: TestDb;
 
@@ -39,7 +49,7 @@ afterAll(async () => {
 describe("RBAC is enforced in the data-access layer, not the page", () => {
   it("lets a store manager read products", async () => {
     const list = await listProducts(ctx.db, as(ROLE_KEYS.STORE_MANAGER));
-    expect(list.total).toBe(29);
+    expect(list.total).toBe(EXPECTED_PRODUCTS);
   });
 
   it("REFUSES a marketing manager access to inventory", async () => {
@@ -100,10 +110,10 @@ describe("RBAC is enforced in the data-access layer, not the page", () => {
 describe("catalogue", () => {
   const admin = as(ROLE_KEYS.ADMINISTRATOR);
 
-  it("migrated 29 products into 269 sellable variants", async () => {
+  it("migrates every catalogue product into its sellable variants", async () => {
     const stats = await catalogueStats(ctx.db, admin);
-    expect(stats.products).toBe(29);
-    expect(stats.variants).toBe(269);
+    expect(stats.products).toBe(EXPECTED_PRODUCTS);
+    expect(stats.variants).toBe(EXPECTED_VARIANTS);
     expect(stats.unitsOnHand).toBeGreaterThan(0);
   });
 
@@ -132,7 +142,7 @@ describe("catalogue", () => {
     const p1 = await listProducts(ctx.db, admin, { page: 1, perPage: 10 });
     const p2 = await listProducts(ctx.db, admin, { page: 2, perPage: 10 });
     expect(p1.rows).toHaveLength(10);
-    expect(p1.pageCount).toBe(3);
+    expect(p1.pageCount).toBe(Math.ceil(EXPECTED_PRODUCTS / 10));
 
     const overlap = p1.rows.filter((a) => p2.rows.some((b) => b.id === a.id));
     expect(overlap).toHaveLength(0);
@@ -152,8 +162,8 @@ describe("catalogue", () => {
   it("is idempotent — re-seeding does not duplicate variants", async () => {
     await seedCatalog(ctx.db);
     const stats = await catalogueStats(ctx.db, admin);
-    expect(stats.products).toBe(29);
-    expect(stats.variants).toBe(269);
+    expect(stats.products).toBe(EXPECTED_PRODUCTS);
+    expect(stats.variants).toBe(EXPECTED_VARIANTS);
   });
 });
 

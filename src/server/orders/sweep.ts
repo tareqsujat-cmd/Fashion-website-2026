@@ -3,7 +3,7 @@ import type { Db } from "../auth/seed";
 import { inventoryReservations, orderEvents, orders } from "../db/orders";
 import { writeAudit } from "../audit/log";
 import { releaseStock } from "./inventory-reservation";
-import { notifyOrder } from "../notifications/order-sms";
+import { notifyOrder } from "../notifications/order-notify";
 import type { FulfillmentStatus } from "./state-machine";
 
 /**

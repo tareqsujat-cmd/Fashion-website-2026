@@ -39,6 +39,13 @@ export default async function AdminHeader({
   if (hasPermission(principal, PERMISSIONS.INVENTORY_READ)) {
     items.push({ href: "/admin/inventory", label: "Inventory" });
   }
+  if (hasPermission(principal, PERMISSIONS.MARKETING_WRITE)) {
+    items.push({ href: "/admin/marketing", label: "Marketing" });
+  }
+  if (hasPermission(principal, PERMISSIONS.SETTINGS_WRITE)) {
+    items.push({ href: "/admin/appearance", label: "Appearance" });
+    items.push({ href: "/admin/music", label: "Music" });
+  }
 
   return (
     <header className="mb-10 flex flex-wrap items-center justify-between gap-6 border-b border-white/10 pb-6">

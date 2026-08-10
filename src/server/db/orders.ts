@@ -308,8 +308,9 @@ export const notifications = pgTable(
   },
   (t) => [
     index("notifications_order_idx").on(t.orderId, t.createdAt),
-    // One notification per event per order — a retried transition cannot text
-    // the customer twice about the same thing.
-    uniqueIndex("notifications_order_event_key").on(t.orderId, t.event),
+    // One notification per event per order PER CHANNEL — a retried transition
+    // cannot text or email the customer twice about the same thing, but SMS and
+    // email are distinct channels and both legitimately fire for one event.
+    uniqueIndex("notifications_order_event_key").on(t.orderId, t.event, t.channel),
   ],
 );

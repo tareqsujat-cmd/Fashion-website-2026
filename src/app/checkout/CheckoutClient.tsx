@@ -5,9 +5,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
+import { PiPhoneLight } from "react-icons/pi";
 import { useCart } from "@/store/useStore";
 import { cn, formatPrice } from "@/lib/utils";
+import { checkoutRequiresOtp } from "@/lib/checkout-config";
 import Button from "@/components/ui/Button";
+import PaymentMarks from "@/components/ui/PaymentMarks";
 import {
   checkoutIdentity,
   checkoutSavedAddresses,
@@ -53,6 +56,8 @@ export default function CheckoutClient() {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
+  // Consent must be an act: this starts false and is never pre-ticked.
+  const [marketingOptIn, setMarketingOptIn] = useState(false);
   const [line1, setLine1] = useState("");
   const [line2, setLine2] = useState("");
   const [area, setArea] = useState("");
@@ -113,7 +118,11 @@ export default function CheckoutClient() {
     phoneState === "trusted" &&
     accountPhone !== null &&
     phone.replace(/\D/g, "").endsWith(accountPhone.replace(/\D/g, "").slice(-10));
-  const phoneReady = phoneState === "verified" || phoneTrusted;
+  /* While the SMS gateway is offline the code can never arrive, so the step is
+     removed rather than left present-but-impossible. The server reads the same
+     variable, so the form and the gate cannot disagree. */
+  const otpRequired = checkoutRequiresOtp();
+  const phoneReady = !otpRequired || phoneState === "verified" || phoneTrusted;
 
   const editPhone = (v: string) => {
     setPhone(v);
@@ -184,6 +193,9 @@ export default function CheckoutClient() {
       },
       ...(coupon.trim() ? { couponCode: coupon.trim() } : {}),
       paymentMethod: payment,
+      // Only ever sent as an explicit true, and only when there is an address
+      // it could apply to.
+      ...(marketingOptIn && email.trim() ? { marketingOptIn: true } : {}),
     });
 
     if (!res.ok) {
@@ -296,7 +308,7 @@ export default function CheckoutClient() {
               <div className="flex gap-3">
                 <input id="co-phone" value={phone} onChange={(e) => editPhone(e.target.value)}
                   autoComplete="tel" inputMode="tel" className={inputCls("phone")} placeholder="01XXXXXXXXX" />
-                {!phoneReady && (
+                {otpRequired && !phoneReady && (
                   <button
                     type="button"
                     onClick={sendCode}
@@ -308,9 +320,14 @@ export default function CheckoutClient() {
                 )}
               </div>
               {err("phone")}
-              {phoneReady && (
+              {otpRequired && phoneReady && (
                 <p className="mt-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-gold">
                   {phoneTrusted ? "Verified via your account" : "Number verified"}
+                </p>
+              )}
+              {!otpRequired && (
+                <p className="mt-2 text-xs text-ash">
+                  We will call this number to confirm your order before it ships.
                 </p>
               )}
             </div>
@@ -321,7 +338,32 @@ export default function CheckoutClient() {
               {err("email")}
             </div>
 
-            {phoneState === "sent" && (
+            {/* Marketing consent. Unticked by default and only offered once an
+                address exists — a checkbox above an empty email field asks for
+                permission to write to nowhere. Order updates are unaffected by
+                it, and the copy says so, because the commonest reason people
+                refuse this is fear of losing their receipt. */}
+            {email.trim() !== "" && (
+              <div className="sm:col-span-2">
+                <label htmlFor="co-marketing" className="flex cursor-pointer items-start gap-3">
+                  <input
+                    id="co-marketing"
+                    type="checkbox"
+                    checked={marketingOptIn}
+                    onChange={(e) => setMarketingOptIn(e.target.checked)}
+                    className="mt-0.5 size-4 accent-[var(--color-gold)]"
+                  />
+                  <span className="text-sm text-mist">
+                    Keep me posted about new arrivals and private sales.
+                    <span className="mt-0.5 block text-xs text-ash">
+                      Occasional email. Unsubscribe in one click. Your order updates come either way.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {otpRequired && phoneState === "sent" && (
               <div className="sm:col-span-2">
                 <label htmlFor="co-otp" className={label}>The 6-digit code we sent</label>
                 <div className="flex gap-3">
@@ -428,8 +470,8 @@ export default function CheckoutClient() {
           <div className="mt-7 grid gap-5 sm:grid-cols-2">
             {(
               [
-                ["cod", "Cash on Delivery", "Pay at your door, in taka, once the parcel is in your hands."],
-                ["sslcommerz", "Pay Online", "Cards, bKash, Nagad and rocket — settled securely before dispatch."],
+                ["cod", "Cash on Delivery · ক্যাশ অন ডেলিভারি", "Pay at your door, in taka, once the parcel is in your hands. Any order value."],
+                ["sslcommerz", "Pay Online", "bKash, Nagad, Rocket and cards — settled securely before dispatch."],
               ] as const
             ).map(([key, title, blurb]) => (
               <button
@@ -457,6 +499,13 @@ export default function CheckoutClient() {
                 <span className="mt-2 block text-[13px] leading-relaxed text-mist">{blurb}</span>
               </button>
             ))}
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <PaymentMarks />
+            <span className="font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-ash">
+              Secured by SSLCommerz
+            </span>
           </div>
 
           <div className="mt-6 max-w-sm">
@@ -492,8 +541,10 @@ export default function CheckoutClient() {
                 ? `Place Order · ${formatPrice(total)}`
                 : `Continue to Payment · ${formatPrice(total)}`}
           </Button>
-          <p className="mt-4 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
-            Every order is confirmed by a call before dispatch.
+          {/* The confirmation call is a concierge ritual, not fine print. */}
+          <p className="mt-4 flex items-center gap-2.5 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-gold-soft">
+            <PiPhoneLight aria-hidden className="h-4 w-4 text-gold" />
+            Every order is personally confirmed by phone before dispatch
           </p>
         </div>
       </div>

@@ -54,6 +54,7 @@ const productSelect = {
   rating: products.rating,
   reviewCount: products.reviewCount,
   featured: products.featured,
+  createdAt: products.createdAt,
 
   // Aggregates. json_agg + DISTINCT keeps this to a single round trip rather
   // than N+1 queries per product.
@@ -94,6 +95,7 @@ type RawRow = {
   rating: number;
   reviewCount: number;
   featured: number;
+  createdAt: Date;
   priceMinor: number;
   compareAtMinor: number | null;
   available: number;
@@ -170,6 +172,10 @@ function toProduct(row: RawRow, images: string[], tags: ProductTag[]): Product {
     // Derived from real stock, not a hardcoded boolean. This is the whole point
     // of the variant model: "in stock" is now a fact, not an assertion.
     inStock: row.available > 0,
+    createdAt:
+      row.createdAt instanceof Date
+        ? row.createdAt.getTime()
+        : new Date(row.createdAt).getTime(),
     ...(row.featured === 1 ? { featured: true } : {}),
     ...(row.collection ? { collection: row.collection } : {}),
     variants: parseVariants(row.variantRows),

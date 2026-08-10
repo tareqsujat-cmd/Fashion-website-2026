@@ -1,7 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "../auth/seed";
 import { orderEvents, orderItems, orders } from "../db/orders";
+import { customers } from "../db/schema";
 import { writeAudit } from "../audit/log";
 import { CheckoutError, checkoutCartSchema, priceCart } from "./pricing";
 import type { CheckoutLine } from "./pricing";
@@ -12,7 +13,8 @@ import {
 } from "./inventory-reservation";
 import { isPhoneVerified, normalisePhone } from "./phone-otp";
 import { newOrderAccessToken } from "./access";
-import { notifyOrder } from "../notifications/order-sms";
+import { notifyOrder } from "../notifications/order-notify";
+import { checkoutRequiresOtp, UNVERIFIED_PHONE_NOTE } from "@/lib/checkout-config";
 
 /**
  * Place an order.
@@ -59,6 +61,12 @@ export const placeOrderSchema = z
     // "cod" is postpaid (money at the door); "sslcommerz" is prepaid online and
     // sends the customer through the gateway before the order joins the queue.
     paymentMethod: z.enum(["cod", "sslcommerz"]),
+    /**
+     * "Keep me posted" — permission to send marketing, granted here and
+     * revocable from any campaign. Optional and defaulting to absent: consent
+     * must be an act, so an omitted field can never read as a yes.
+     */
+    marketingOptIn: z.boolean().optional(),
   })
   .strict();
 
@@ -129,9 +137,18 @@ export async function placeOrder(
     couponCode: input.couponCode,
   });
 
-  // ── The phone must be proven before we agree to send anyone a garment. ──
-  // A logged-in customer (meta.trustPhone) is already proven by their session.
-  if (!meta.trustPhone && !(await isPhoneVerified(db, phone, 30 * 60 * 1000, now))) {
+  /* ── The phone must be proven before we agree to send anyone a garment. ──
+     A logged-in customer (meta.trustPhone) is already proven by their session.
+
+     `checkoutRequiresOtp()` can suspend this while the SMS gateway is not live
+     — otherwise the code never arrives, the gate rejects every real customer,
+     and the shop cannot take an order at all. The verification does not vanish
+     when it is off; it moves to the confirmation call, and the order carries a
+     note saying so, so nobody dispatches on an unproven number. */
+  const phoneProven =
+    meta.trustPhone === true || (await isPhoneVerified(db, phone, 30 * 60 * 1000, now));
+
+  if (!phoneProven && checkoutRequiresOtp()) {
     throw new OrderError(
       "phone_not_verified",
       "Please verify your phone number before placing the order.",
@@ -151,9 +168,14 @@ export async function placeOrder(
   // the money cleared; only then does it join the same queue.
   const prepaid = input.paymentMethod === "sslcommerz";
   const openingStatus = prepaid ? "awaiting_payment" : "pending_verification";
-  const openingNote = prepaid
+  const baseNote = prepaid
     ? "Order created. Awaiting online payment."
     : "Order placed. Awaiting confirmation call.";
+  /* An unproven phone is the single most important thing the person making the
+     confirmation call needs to know, so it goes in the order's own timeline
+     rather than being inferred from a global setting that may have changed by
+     the time anyone reads it. */
+  const openingNote = phoneProven ? baseNote : `${baseNote} ${UNVERIFIED_PHONE_NOTE}`;
 
   // ── One transaction: order + items + reservation, or nothing at all. ──
   const result = await db.transaction(async (tx) => {
@@ -246,6 +268,30 @@ export async function placeOrder(
     },
     ip: meta.ip ?? null,
   });
+
+  /* Marketing consent, if it was given and there is an account to record it
+     against. Outside the transaction, and deliberately unable to fail the
+     order: nobody's purchase should collapse because a newsletter flag would
+     not save.
+
+     Matched by phone rather than only by `meta.customerId`, so a guest who
+     already has an account (phone is the identity here) still has their choice
+     recorded on it. A guest with no account at all has no row to mark — their
+     consent is simply not captured, which is the safe direction to fail.
+
+     An existing unsubscribe is never overwritten: someone who opted out and
+     later ticks a box at checkout has to opt in again through a route that
+     clears `unsubscribedAt`, not by a checkbox they may not have noticed. */
+  if (input.marketingOptIn === true) {
+    try {
+      await db
+        .update(customers)
+        .set({ marketingOptIn: true, marketingOptInAt: now, updatedAt: now })
+        .where(and(eq(customers.phone, phone), isNull(customers.unsubscribedAt)));
+    } catch {
+      /* consent is a nicety; the order is not */
+    }
+  }
 
   // Tell the customer we have their order. AFTER the transaction — a network
   // call inside it would hold a database lock open for the length of an SMS.

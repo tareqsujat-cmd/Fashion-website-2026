@@ -5,38 +5,38 @@ import Reveal from "@/components/ui/Reveal";
 import Button from "@/components/ui/Button";
 
 export const metadata: Metadata = {
-  title: "Contact & Appointments",
+  title: "Contact",
   description:
-    "Reach the Tareq & Co ateliers in Dhaka and New York — client care, private fittings and press.",
+    "Reach Tareq & Co in Dhaka — order help, sizing, exchanges and press.",
 };
 
 /**
- * Contact, the way a boutique does it: addresses, hours and a person to
- * write to. No web form pretending someone reads a queue — a written email
- * reaches the same hands that cut the cloth.
+ * Contact, kept real: an email, a phone, a studio and hours. No web form
+ * pretending someone reads a queue — a message reaches the same small team
+ * that puts every drop together.
  */
 const CHANNELS = [
   {
     icon: PiEnvelopeSimpleLight,
-    title: "Write to the House",
+    title: "Email Us",
     lines: [SITE.email],
     href: `mailto:${SITE.email}`,
   },
   {
     icon: PiPhoneLight,
-    title: "Client Care",
+    title: "Call or WhatsApp",
     lines: [SITE.phone, "Saturday–Thursday · 10:00–20:00 BST"],
     href: `tel:${SITE.phone.replace(/[^+\d]/g, "")}`,
   },
   {
     icon: PiMapPinLight,
-    title: "The Ateliers",
-    lines: ["House 12, Gulshan Avenue, Dhaka", "530 Fifth Avenue, New York"],
+    title: "The Studio",
+    lines: ["Dhaka, Bangladesh", "Visits by arrangement"],
   },
   {
     icon: PiClockLight,
-    title: "Private Fittings",
-    lines: ["By appointment only", "Allow two hours; bring nothing but yourself"],
+    title: "Order Help",
+    lines: ["Sizing, exchanges, tracking", "A person answers — not a bot"],
   },
 ] as const;
 
@@ -49,11 +49,11 @@ export default function ContactPage() {
         </p>
         <div aria-hidden className="gold-rule mt-5 w-24" />
         <h1 className="mt-7 max-w-3xl font-display text-5xl font-light leading-[1.05] text-cream md:text-7xl">
-          Speak with the house
+          Talk to us
         </h1>
         <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-mist">
-          For fittings, orders, press or repairs. A person answers — the same
-          people who make the clothes.
+          Orders, sizing, exchanges or press. A real person answers — the same
+          small team behind every drop.
         </p>
       </header>
 
@@ -86,11 +86,11 @@ export default function ContactPage() {
       <div className="container-luxe pb-28 text-center md:pb-40">
         <Reveal>
           <p className="mx-auto max-w-xl font-display text-2xl font-light italic text-pearl">
-            An appointment is an afternoon. Come unhurried.
+            Slide into the inbox. We actually read them.
           </p>
           <div className="mt-8">
-            <Button href={`mailto:${SITE.email}?subject=Private%20fitting`}>
-              Request an Appointment
+            <Button href={`mailto:${SITE.email}?subject=Order%20help`}>
+              Send a Message
             </Button>
           </div>
         </Reveal>

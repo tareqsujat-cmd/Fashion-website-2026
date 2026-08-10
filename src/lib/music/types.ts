@@ -49,6 +49,16 @@ export interface MusicProvider {
   setVolume(v: number): void;
   setMuted(m: boolean): void;
   destroy(): void;
+  /**
+   * The underlying media element, when this provider has one.
+   *
+   * Exists solely so the molten field's analyser can tap it. Optional because
+   * not every provider is element-backed — the generative synth owns its own
+   * Web Audio graph, and an embed-based provider would own an iframe. Anything
+   * that returns null simply gets the phantom envelope instead, which is a
+   * complete visual, not a degraded one.
+   */
+  getElement?(): HTMLAudioElement | null;
 }
 
 export type ProviderFactory = (events: ProviderEvents) => MusicProvider;

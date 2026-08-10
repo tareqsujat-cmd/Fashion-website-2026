@@ -3,12 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  PiArrowsClockwiseLight,
-  PiGiftLight,
-  PiTruckLight,
-} from "react-icons/pi";
-import type { Product } from "@/lib/types";
+import { PiGiftLight, PiPhoneLight, PiTruckLight } from "react-icons/pi";
+import type { Product, Review } from "@/lib/types";
 import { cn, findVariant, formatPrice } from "@/lib/utils";
 import { useCart } from "@/store/useStore";
 import Button from "@/components/ui/Button";
@@ -20,7 +16,15 @@ import WishlistHeart from "./WishlistHeart";
  * refusing gracefully when it cannot. Price follows the resolved variant,
  * not the product headline.
  */
-export default function PurchasePanel({ product }: { product: Product }) {
+export default function PurchasePanel({
+  product,
+  reviews = [],
+}: {
+  product: Product;
+  /** House-level client voices, passed from the server so the client
+      bundle never carries the whole static catalogue module. */
+  reviews?: Review[];
+}) {
   const router = useRouter();
   const add = useCart((s) => s.add);
   const [colorName, setColorName] = useState(product.colors[0]?.name ?? "");
@@ -72,6 +76,15 @@ export default function PurchasePanel({ product }: { product: Product }) {
           </p>
         )}
       </div>
+
+      {product.reviewCount > 0 && (
+        <p className="mt-3 flex items-center gap-2 font-sans-luxe text-[11px] tracking-wide-luxe text-mist">
+          <span aria-hidden className="text-gold">
+            ★
+          </span>
+          {product.rating.toFixed(1)} · {product.reviewCount} client notes
+        </p>
+      )}
 
       <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-mist">
         {product.description}
@@ -176,12 +189,24 @@ export default function PurchasePanel({ product }: { product: Product }) {
         </Button>
       </div>
 
+      {/* The assurance strip: the three questions every Bangladeshi shopper
+          asks, answered at the click. COD is named in Bangla on purpose —
+          it is the phrase the eye scans for. */}
+      <div className="mt-8 rounded-2xl border border-gold/25 bg-gold/5 px-6 py-5">
+        <p className="font-sans-luxe text-[13px] tracking-wide text-gold-soft">
+          ক্যাশ অন ডেলিভারি — pay at your door, at any order value
+        </p>
+        <p className="mt-2 font-sans-luxe text-[10px] uppercase leading-relaxed tracking-wide-luxe text-mist">
+          ৳80 delivery nationwide · complimentary over ৳5,000 · 7-day returns
+        </p>
+      </div>
+
       {/* Assurances */}
-      <ul className="mt-10 grid grid-cols-3 gap-4 border-y border-cream/8 py-6">
+      <ul className="mt-6 grid grid-cols-3 gap-4 border-y border-cream/8 py-6">
         {(
           [
-            [PiTruckLight, "Insured delivery across Bangladesh"],
-            [PiArrowsClockwiseLight, "7-day considered returns"],
+            [PiTruckLight, "Dhaka 1–2 days · nationwide 2–4"],
+            [PiPhoneLight, "Confirmed by phone before dispatch"],
             [PiGiftLight, "Signature gift packaging"],
           ] as const
         ).map(([Icon, label]) => (
@@ -218,6 +243,35 @@ export default function PurchasePanel({ product }: { product: Product }) {
               <p className="mt-4 text-sm leading-relaxed text-mist">{body}</p>
             </details>
           ))}
+
+        {reviews.length > 0 && (
+          <details className="group py-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between font-sans-luxe text-[11px] uppercase tracking-wide-luxe text-fog transition-colors hover:text-cream [&::-webkit-details-marker]:hidden">
+              What People Are Saying
+              <span
+                aria-hidden
+                className="text-gold transition-transform duration-500 [transition-timing-function:var(--ease-luxe)] group-open:rotate-45"
+              >
+                +
+              </span>
+            </summary>
+            {/* Honest framing: these are voices about the BRAND, not
+                fabricated per-garment reviews. */}
+            <p className="mt-4 font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-ash">
+              From people who wear Tareq &amp; Co
+            </p>
+            <ul className="mt-4 space-y-5">
+              {reviews.map((r) => (
+                <li key={r.id} className="border-l-2 border-gold/30 pl-4">
+                  <p className="text-sm leading-relaxed text-mist">“{r.body}”</p>
+                  <p className="mt-2 font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-fog">
+                    {r.name} · {r.location}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </div>
     </div>
   );

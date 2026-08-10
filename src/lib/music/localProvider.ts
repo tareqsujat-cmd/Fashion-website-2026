@@ -36,6 +36,7 @@ export const createLocalProvider: ProviderFactory = (events: ProviderEvents): Mu
 
   return {
     id: "local",
+    getElement: () => audio,
     load(track: Track) {
       audio.src = track.src;
       audio.load();

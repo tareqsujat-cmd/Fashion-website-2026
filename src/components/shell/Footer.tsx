@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FOOTER_LINKS, SITE, SOCIALS } from "@/lib/constants";
+import PaymentMarks from "@/components/ui/PaymentMarks";
 
 /**
  * The footer: the last dark-panelled room of the house. Mahogany bed, one
@@ -59,7 +60,13 @@ export default function Footer() {
 
       {/* Bottom bar */}
       <div className="border-t border-cream/8">
-        <div className="container-luxe flex flex-col items-center justify-between gap-5 py-8 md:flex-row">
+        <div className="container-luxe flex flex-col items-center justify-between gap-5 py-6 md:flex-row">
+          <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
+            ক্যাশ অন ডেলিভারি · Cash on delivery across Bangladesh
+          </p>
+          <PaymentMarks />
+        </div>
+        <div className="container-luxe flex flex-col items-center justify-between gap-5 border-t border-cream/8 py-6 md:flex-row">
           <p className="font-sans-luxe text-[10px] uppercase tracking-wide-luxe text-ash">
             © {new Date().getFullYear()} {SITE.name}. Crafted with intention.
           </p>

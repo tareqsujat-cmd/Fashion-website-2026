@@ -1,23 +1,25 @@
 export const SITE = {
   name: "Tareq and Co",
   shortName: "TAREQ & CO",
-  tagline: "Quiet Luxury, Loud Presence",
+  tagline: "Wear It Loud",
   description:
-    "Tareq and Co is an international luxury fashion house crafting editorial-grade outerwear, tailoring and accessories for the modern connoisseur.",
+    "Tareq and Co is a Dhaka streetwear label — heavyweight graphic hoodies, oversized printed tees and easy overshirts, dropped in small runs and delivered across Bangladesh.",
   // Set NEXT_PUBLIC_SITE_URL in the host's env (e.g. Vercel) to your real
   // domain so canonical URLs, OpenGraph and the sitemap use it in production.
   url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://tareq-and-co.example.com",
   locale: "en_US",
-  email: "atelier@tareq-and-co.example.com",
-  phone: "+1 (212) 555-0147",
-  address: "House 12, Gulshan Avenue, Dhaka · 530 Fifth Avenue, New York",
+  email: "tareq.sujat@g.bracu.ac.bd",
+  phone: "+880 1998-576655",
+  /** wa.me format: country code, no leading zero, digits only. */
+  whatsapp: "8801998576655",
+  address: "Dhaka, Bangladesh",
 };
 
 export const ANNOUNCEMENTS = [
-  "Complimentary delivery across Bangladesh on orders over ৳5,000",
-  "The Autumn/Winter Atelier Collection has arrived",
-  "Members receive early access to limited drops — join the House",
-  "Hand-finished. Ethically sourced. Made to last a lifetime.",
+  "Free delivery across Bangladesh on orders over ৳5,000",
+  "New drop live — printed in small runs, gone when they're gone",
+  "Cash on delivery, right across Bangladesh",
+  "Heavyweight cotton · bold prints · oversized fits",
 ];
 
 export interface NavLink {
@@ -121,7 +123,7 @@ export const FOOTER_LINKS: MegaColumn[] = [
   {
     title: "The House",
     links: [
-      { label: "Our Atelier", href: "/about" },
+      { label: "Our Story", href: "/about" },
       { label: "Lookbook", href: "/lookbook" },
       { label: "Sustainability", href: "/about#sustainability" },
       { label: "Careers", href: "/contact" },

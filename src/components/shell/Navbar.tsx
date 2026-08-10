@@ -10,7 +10,7 @@ import {
   PiMagnifyingGlassLight,
   PiUserLight,
 } from "react-icons/pi";
-import { NAV_ITEMS } from "@/lib/constants";
+import { NAV_ITEMS, SITE } from "@/lib/constants";
 import { useCart, useUI } from "@/store/useStore";
 import { useMounted } from "@/hooks/useMounted";
 import { cn } from "@/lib/utils";
@@ -59,7 +59,7 @@ export default function Navbar() {
 
       <nav
         aria-label="Primary"
-        className="container-luxe relative flex h-20 items-center justify-between md:h-24"
+        className="nav-ink container-luxe relative flex h-20 items-center justify-between md:h-24"
       >
         {/* Wordmark */}
         <Link
@@ -71,7 +71,7 @@ export default function Navbar() {
             TAREQ&nbsp;&amp;&nbsp;CO
           </span>
           <span className="mt-1.5 font-sans-luxe text-[8px] uppercase tracking-luxe text-gold">
-            Maison de Luxe
+            {SITE.tagline}
           </span>
         </Link>
 

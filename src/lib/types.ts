@@ -6,7 +6,11 @@ export type Category =
   | "Denim"
   | "Footwear"
   | "Accessories"
-  | "Bags";
+  | "Bags"
+  | "Hoodies"
+  | "Sweatshirts"
+  | "T-Shirts"
+  | "Shirts";
 
 export type ProductTag = "New" | "Bestseller" | "Trending" | "Limited" | "Sale";
 
@@ -49,6 +53,8 @@ export interface Product {
   inStock: boolean;
   featured?: boolean;
   collection?: string;
+  /** Epoch ms of when the product was created — for newest-first ordering. */
+  createdAt?: number;
   /** Every sellable size × colour, each with its own id, price and stock. */
   variants: ProductVariantLite[];
 }
@@ -83,4 +89,6 @@ export interface Review {
   title: string;
   body: string;
   date: string;
+  /** The piece they bought — shown as a tag on the review card. */
+  product?: string;
 }

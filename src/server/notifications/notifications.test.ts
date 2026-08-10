@@ -15,7 +15,9 @@ import { placeOrder, getOrderByNumber } from "../orders/checkout";
 import { transitionOrder } from "../dal/orders";
 import { consoleSmsProvider } from "../sms/console";
 import { SmsError } from "../sms/provider";
-import { notifyOrder } from "./order-sms";
+import { consoleEmailProvider } from "../email/console";
+import { EmailError } from "../email/provider";
+import { notifyOrder } from "./order-notify";
 
 /**
  * Order notifications.
@@ -31,13 +33,14 @@ const ADDRESS = { line1: "House 12, Road 5", area: "Gulshan", city: "Dhaka" };
 const principals = new Map<string, AdminPrincipal>();
 const as = (r: (typeof ROLE_KEYS)[keyof typeof ROLE_KEYS]) => principals.get(r)!;
 
-async function codOrder(phone: string) {
+async function codOrder(phone: string, email?: string) {
   const sent = await sendOtp(ctx.db, phone);
   await verifyOtp(ctx.db, phone, sent.code);
   return placeOrder(ctx.db, {
     cart: [{ variantId, quantity: 1 }],
     name: "Buyer",
     phone,
+    ...(email ? { email } : {}),
     address: ADDRESS,
     paymentMethod: "cod",
   });
@@ -136,6 +139,62 @@ describe("the customer is kept informed", () => {
     );
     const rows = await notesFor(placed.orderId);
     expect(rows.map((r) => r.event)).toContain("order_cancelled");
+  });
+});
+
+/* ══ Email rides alongside the SMS ═════════════════════════════════════════ */
+
+describe("email is sent too — but only when the customer gave one", () => {
+  it("sends BOTH an SMS and an email for an order placed with an address", async () => {
+    const placed = await codOrder("01730000010", "buyer@example.com");
+
+    const rows = await notesFor(placed.orderId);
+    // One row per channel for the single order_received event.
+    expect(rows).toHaveLength(2);
+    const byChannel = Object.fromEntries(rows.map((r) => [r.channel, r]));
+    expect(byChannel.sms!.event).toBe("order_received");
+    expect(byChannel.email!.event).toBe("order_received");
+    expect(byChannel.email!.recipient).toBe("buyer@example.com");
+    expect(byChannel.email!.status).toBe("sent");
+    // The email body is the readable receipt text, and names the order.
+    expect(byChannel.email!.body).toContain(placed.orderNumber);
+    expect(byChannel.email!.body).toMatch(/cash on delivery/i);
+  });
+
+  it("sends ONLY an SMS when no email was given", async () => {
+    const placed = await codOrder("01730000011"); // no email
+    const rows = await notesFor(placed.orderId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.channel).toBe("sms");
+  });
+
+  it("does not email the same event twice (idempotent per channel)", async () => {
+    const placed = await codOrder("01730000012", "again@example.com");
+    // order_received already went out on both channels at placement.
+    const second = await notifyOrder(ctx.db, placed.orderId, "order_received");
+    expect(second).toBe(false);
+
+    const emails = (await notesFor(placed.orderId)).filter(
+      (r) => r.channel === "email" && r.event === "order_received",
+    );
+    expect(emails).toHaveLength(1); // one row, one email
+  });
+
+  it("still SMSes when email fails, and records the email failure", async () => {
+    const spy = vi
+      .spyOn(consoleEmailProvider, "send")
+      .mockRejectedValue(new EmailError("unavailable", "resend down"));
+
+    // Placement must not throw even though email is broken.
+    const placed = await codOrder("01730000013", "fails@example.com");
+    spy.mockRestore();
+
+    const rows = await notesFor(placed.orderId);
+    const sms = rows.find((r) => r.channel === "sms")!;
+    const email = rows.find((r) => r.channel === "email")!;
+    expect(sms.status).toBe("sent"); // the SMS was unaffected
+    expect(email.status).toBe("failed");
+    expect(email.error).toContain("resend down");
   });
 });
 

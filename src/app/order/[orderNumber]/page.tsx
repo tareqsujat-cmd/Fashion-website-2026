@@ -25,8 +25,8 @@ export const metadata: Metadata = {
 
 const STATUS_COPY: Record<string, { headline: string; note: string }> = {
   pending_verification: {
-    headline: "Your order is with the house.",
-    note: "We will call to confirm before anything is cut loose for dispatch — usually within a few hours.",
+    headline: "Order received.",
+    note: "We'll call to confirm before it ships — usually within a few hours.",
   },
   awaiting_payment: {
     headline: "Almost yours — payment is pending.",
@@ -34,11 +34,11 @@ const STATUS_COPY: Record<string, { headline: string; note: string }> = {
   },
   confirmed: {
     headline: "Confirmed and being prepared.",
-    note: "Your pieces are being wrapped in the atelier. The courier is next.",
+    note: "Your order is being packed. The courier is next.",
   },
   packed: {
     headline: "Packed, sealed, and waiting for the courier.",
-    note: "Your order leaves the atelier shortly.",
+    note: "Your order ships shortly.",
   },
   shipped: {
     headline: "On its way to you.",

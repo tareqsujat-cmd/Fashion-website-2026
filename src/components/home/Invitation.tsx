@@ -1,62 +1,36 @@
-import Image from "next/image";
 import Reveal from "@/components/ui/Reveal";
-import Parallax from "@/components/ui/Parallax";
 import Magnetic from "@/components/ui/Magnetic";
 import Button from "@/components/ui/Button";
-import SceneMarker from "@/components/atmosphere/SceneMarker";
+import ClosingFilm from "./ClosingFilm";
 
 /**
- * The closing plate: a full-bleed night photograph and a single line —
- * an invitation, not a pitch. The last thing before the footer should
- * feel like being handed a card on the way out.
+ * The closing send-off: the house film (repurposed from the old intro gate)
+ * dissolving into the screen at the foot of the page — the same appearing /
+ * disappearing veil as the hero, run in reverse. See ClosingFilm for the
+ * mechanism; this only supplies the words.
  */
 export default function Invitation() {
   return (
-    <section className="cv-auto relative overflow-hidden">
-      <SceneMarker scene="night" />
-      <div className="relative min-h-[70vh] overflow-hidden">
-        {/* The photograph sits deeper than the room: oversized and drifting
-            against the scroll, so the doorway has real depth. */}
-        <Parallax range={90} className="absolute -inset-y-[6%] inset-x-0">
-          <Image
-            src="/lookbook/9.2.avif"
-            alt=""
-            fill
-            sizes="100vw"
-            className="scale-110 object-cover"
-          />
-        </Parallax>
-        <div
-          aria-hidden
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(180deg, rgba(10,5,2,0.72) 0%, rgba(10,5,2,0.35) 45%, rgba(10,5,2,0.85) 100%)",
-          }}
-        />
-
-        <div className="container-luxe absolute inset-0 flex flex-col items-center justify-center text-center">
-          <Reveal>
-            <p className="font-sans-luxe text-[10px] uppercase tracking-luxe text-gold-soft">
-              By Appointment
-            </p>
-            <h2 className="mt-6 max-w-2xl font-display text-4xl font-light leading-[1.08] text-ivory text-balance md:text-6xl">
-              The atelier receives guests, not traffic.
-            </h2>
-            <p className="mx-auto mt-6 max-w-md text-[15px] leading-relaxed text-fog">
-              Private fittings in Dhaka and New York, by arrangement. Bring an
-              afternoon; leave with a wardrobe.
-            </p>
-            <div className="mt-10">
-              <Magnetic>
-                <Button href="/contact" size="lg">
-                  Request an Appointment
-                </Button>
-              </Magnetic>
-            </div>
-          </Reveal>
+    <ClosingFilm poster="/lookbook/9.2.avif" srcMp4="/assets/videos/hero.mp4">
+      <Reveal>
+        <p className="font-sans-luxe text-[10px] uppercase tracking-luxe text-gold-soft [text-shadow:0_1px_10px_rgba(8,4,2,0.8)]">
+          The Latest Drop
+        </p>
+        <h2 className="mt-6 max-w-2xl font-display text-5xl font-light leading-[1.06] text-ivory text-balance drop-shadow-[0_2px_18px_rgba(8,4,2,0.75)] md:text-7xl">
+          Wear it <em className="italic text-gold-soft">first.</em>
+        </h2>
+        <p className="mx-auto mt-7 max-w-md text-[15px] leading-relaxed text-fog [text-shadow:0_1px_3px_rgba(8,4,2,0.7),0_4px_18px_rgba(8,4,2,0.6)] md:text-base">
+          New pieces land every week — printed in small runs, gone when
+          they&apos;re gone. Cash on delivery, right across Bangladesh.
+        </p>
+        <div className="mt-11">
+          <Magnetic>
+            <Button href="/shop" size="lg">
+              Shop New In
+            </Button>
+          </Magnetic>
         </div>
-      </div>
-    </section>
+      </Reveal>
+    </ClosingFilm>
   );
 }

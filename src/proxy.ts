@@ -30,6 +30,13 @@ const IS_PROD = process.env.NODE_ENV === "production";
 const ADMIN_COOKIE = IS_PROD ? "__Host-admin_sess" : "admin_sess";
 const CUSTOMER_COOKIE = IS_PROD ? "__Host-cust_sess" : "cust_sess";
 
+/**
+ * TEMPORARY dev bypass of the admin login (2026-07-24, owner's request). Armed
+ * only outside production AND with the explicit flag, so it cannot ship. The
+ * render-side gate (`requireAdmin`) honours the same flag. REMOVE before launch.
+ */
+const DEV_AUTH_BYPASS = !IS_PROD && process.env.ADMIN_AUTH_BYPASS === "1";
+
 /** Paths under /admin that must remain reachable without a session. */
 const ADMIN_PUBLIC = ["/admin/login"];
 
@@ -77,7 +84,7 @@ export function proxy(request: NextRequest) {
       (p) => pathname === p || pathname.startsWith(`${p}/`),
     );
 
-    if (!isPublic && !request.cookies.has(ADMIN_COOKIE)) {
+    if (!isPublic && !DEV_AUTH_BYPASS && !request.cookies.has(ADMIN_COOKIE)) {
       const url = new URL("/admin/login", request.url);
       // Only ever a same-origin path, never a full URL — an attacker must not
       // be able to turn the login redirect into an open redirect.

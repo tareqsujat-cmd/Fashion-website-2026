@@ -50,6 +50,34 @@
       "when": 1783940437731,
       "tag": "0006_flimsy_cyclops",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1784836219642,
+      "tag": "0007_watery_lyja",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1785873749210,
+      "tag": "0008_numerous_molly_hayes",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1786132697912,
+      "tag": "0009_nosy_retro_girl",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1786370006493,
+      "tag": "0010_shiny_shape",
+      "breakpoints": true
     }
   ]
 }

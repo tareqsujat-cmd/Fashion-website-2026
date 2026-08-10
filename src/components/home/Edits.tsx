@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 const EDITS = [
   {
     n: "01",
-    title: "The New Arrivals",
-    note: "This season's first hangings — fresh from the atelier floor.",
+    title: "New Arrivals",
+    note: "Fresh off the press — this week's drop.",
     href: "/shop?tag=New",
     image: "/lookbook/7.1.avif",
     span: "lg:col-span-5 lg:row-span-2",
@@ -22,17 +22,17 @@ const EDITS = [
   },
   {
     n: "02",
-    title: "The Noir Edit",
-    note: "A study in midnight tailoring.",
-    href: "/shop?collection=noir-edit",
+    title: "The Hoodie Edit",
+    note: "Heavyweight fleece and big back prints.",
+    href: "/shop?category=Hoodies",
     image: "/lookbook/8.1.avif",
     span: "lg:col-span-7",
     aspect: "aspect-[16/10]",
   },
   {
     n: "03",
-    title: "The Bestsellers",
-    note: "The pieces the house is known for.",
+    title: "Bestsellers",
+    note: "The pieces everyone's asking about.",
     href: "/shop?tag=Bestseller",
     image: "/lookbook/13.1.avif",
     span: "lg:col-span-7",
@@ -42,15 +42,15 @@ const EDITS = [
 
 export default function Edits() {
   return (
-    /* Sits in normal flow right after the hero's runway: while the film
-       curtain dissolves, this section rises behind it and arrives at the
-       top of the viewport the moment the film is gone. */
+    /* An editorial breather between the product rooms: the Departments and
+       New Arrivals have already answered "what do they sell?"; this section
+       sets mood before the season's Selection. */
     <section className="cv-auto container-luxe relative py-28 md:py-40">
       <SceneMarker scene="boutique" />
       <SectionHeading
-        eyebrow="The Collections"
-        title="Three doors into the wardrobe"
-        lede="Curated edits, composed the way a private showroom hangs its rails — by mood, not by merchandise."
+        eyebrow="The Edits"
+        title="Three ways in"
+        lede="Quick edits — by mood, not by menu. Tap in."
       />
 
       <div className="mt-16 grid gap-6 md:mt-24 lg:grid-cols-12 lg:grid-rows-2 lg:gap-8">

@@ -12,8 +12,8 @@ import {
   releasesStock,
 } from "../orders/state-machine";
 import type { FulfillmentEvent, FulfillmentStatus } from "../orders/state-machine";
-import { notifyOrder } from "../notifications/order-sms";
-import type { OrderNotificationEvent } from "../notifications/order-sms";
+import { notifyOrder } from "../notifications/order-notify";
+import type { OrderNotificationEvent } from "../notifications/order-notify";
 
 /**
  * Order operations for the admin.

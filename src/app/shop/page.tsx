@@ -37,15 +37,15 @@ export default async function ShopPage() {
       {/* Opening band */}
       <header className="container-luxe pb-4 pt-16 md:pt-24">
         <p className="font-sans-luxe text-[10px] uppercase tracking-luxe text-gold">
-          The House Catalogue
+          The Full Catalogue
         </p>
         <div aria-hidden className="gold-rule mt-5 w-24" />
         <h1 className="mt-7 max-w-3xl font-display text-5xl font-light leading-[1.05] text-cream md:text-7xl">
-          The Collection
+          Everything We Make
         </h1>
         <p className="mt-6 max-w-xl text-[15px] leading-relaxed text-mist">
-          Every piece the atelier currently holds. Cut in small numbers,
-          hand-finished, and priced for what they are — investments.
+          Every piece in the lineup right now. Cut in small numbers, built to
+          last, and priced to wear — not to sit in a case.
         </p>
       </header>
 

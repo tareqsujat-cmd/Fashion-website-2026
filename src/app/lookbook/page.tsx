@@ -70,12 +70,12 @@ export default function LookbookPage() {
         </div>
       </section>
 
-      {/* Act II — in studio, linen walls */}
-      <section className="cv-auto bg-linen py-24 text-sepia md:py-32">
+      {/* Act II — in studio. Same walnut wall as Act I (one theme
+          throughout); the high-key photography supplies its own light. */}
+      <section className="cv-auto py-24 md:py-32">
         <div className="container-luxe">
           <SectionHeading
             align="left"
-            tone="light"
             eyebrow="Act II"
             title="In studio"
             lede="Seamless paper, hard light, nothing to hide behind."
@@ -83,7 +83,7 @@ export default function LookbookPage() {
           <div className="mt-14 grid grid-cols-2 gap-5 md:grid-cols-3 md:gap-7">
             {studio.map((g, i) => (
               <Reveal key={g.id} delay={(i % 3) * 0.07}>
-                <figure className="group overflow-hidden rounded-2xl bg-parchment shadow-card">
+                <figure className="group overflow-hidden rounded-2xl border border-cream/8 bg-charcoal shadow-card">
                   <div className="overflow-hidden">
                     <Image
                       src={shot(g)}
@@ -95,8 +95,8 @@ export default function LookbookPage() {
                     />
                   </div>
                   <figcaption className="flex items-baseline justify-between px-5 py-4">
-                    <p className="font-display text-[16px] font-light text-sepia">{g.name}</p>
-                    <p className="font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-oak">
+                    <p className="font-display text-[16px] font-light text-cream">{g.name}</p>
+                    <p className="font-sans-luxe text-[9px] uppercase tracking-wide-luxe text-gold">
                       {String(g.id).padStart(2, "0")}
                     </p>
                   </figcaption>

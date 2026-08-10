@@ -22,6 +22,9 @@ export const createRoutingProvider: ProviderFactory = (events: ProviderEvents): 
 
   return {
     id: "local",
+    // Only the ACTIVE sub-provider's element, so the analyser follows the source
+    // that is actually sounding rather than whichever was created first.
+    getElement: () => active?.getElement?.() ?? null,
     load(track: Track) {
       const p = get(track.provider);
       if (active && active !== p) active.pause();
